@@ -31,7 +31,7 @@ $env:PATH = "$PWD\ferramentas\node;$env:PATH"; npm.cmd ci
 2. Execute `Iniciar.cmd`.
 3. Execute `Verificar.cmd`. O resultado esperado é "Tudo funcionando."
 
-`Configurar.cmd` pode ser repetido sem apagar dados. Depois disso, a internet não é necessária.
+`Configurar.cmd` pode ser repetido sem apagar dados. Execute-o também depois de atualizar o projeto. Depois disso, a internet não é necessária.
 
 ## Endereços e senhas
 
@@ -40,6 +40,7 @@ $env:PATH = "$PWD\ferramentas\node;$env:PATH"; npm.cmd ci
 | Grafana | http://127.0.0.1:3000 | admin | `grafanaSenha` |
 | Node-RED | http://127.0.0.1:1880 | admin | `nodeRedSenha` |
 | InfluxDB | http://127.0.0.1:8086 | admin | `influxSenha` |
+| Simulador (tela) | http://127.0.0.1:8080 | não exige | não exige |
 | Núcleo | http://127.0.0.1:8080/api/saude | não exige | não exige |
 
 Os programas só aceitam acesso deste computador. Não compartilhe nem apague `config/segredos.json`: sem ele, perde-se o acesso administrativo ao InfluxDB.

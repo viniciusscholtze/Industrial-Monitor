@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Industrial Monitor: simulador</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #eef1f4; color: #17212b; font: 16px/1.45 "Segoe UI", sans-serif; }
+  .faixa { background: #f5b400; color: #2a1f00; text-align: center; font-weight: 700; padding: 10px; position: sticky; top: 0; z-index: 1; }
+  header, main, #aviso { max-width: 1160px; margin: 0 auto; padding: 0 20px; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding-top: 20px; }
+  h1 { font-size: 24px; margin: 0; } h2 { font-size: 20px; margin: 0; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 20px; padding-block: 20px; }
+  .card { background: #fff; border: 1px solid #d3dae1; border-radius: 10px; padding: 20px; }
+  .topo { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
+  .estado { border-radius: 6px; padding: 4px 10px; font-weight: 600; white-space: nowrap; background: #dfe4e9; }
+  .estado.produzindo { background: #1d7a3e; color: #fff; }
+  .estado.parada { background: #b3261e; color: #fff; }
+  .estado.falha { background: #6b3fa0; color: #fff; }
+  .total { font-size: 56px; font-weight: 700; line-height: 1.1; margin-top: 14px; font-variant-numeric: tabular-nums; }
+  .unidade { color: #52606d; }
+  dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; margin: 16px 0; font-variant-numeric: tabular-nums; }
+  dt { color: #52606d; } dd { margin: 0; font-weight: 600; text-align: right; }
+  fieldset { border: 0; border-top: 1px solid #d3dae1; margin: 0; padding: 14px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+  legend { font-weight: 600; padding: 0 8px 0 0; }
+  button { font: inherit; padding: 8px 14px; border: 1px solid #8a97a3; border-radius: 6px; background: #fff; color: inherit; cursor: pointer; }
+  button:hover:enabled { background: #eef1f4; } button:disabled { opacity: .45; cursor: default; }
+  button.principal { background: #12507b; border-color: #12507b; color: #fff; } button.principal:hover:enabled { background: #0d3d5e; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #f5b400; outline-offset: 2px; }
+  label { font-size: 14px; color: #52606d; } input { display: block; width: 110px; font: inherit; padding: 7px; border: 1px solid #8a97a3; border-radius: 6px; }
+  #aviso { color: #b3261e; font-weight: 600; min-height: 24px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="faixa">DADOS DE DEMONSTRAÇÃO: esta produção é simulada, não vem das máquinas</div>
+<header>
+  <h1>Simulador de produção</h1>
+  <button id="chave" class="principal" disabled>Carregando…</button>
+</header>
+<div id="aviso" role="status"></div>
+<main></main>
+<template>
+  <section class="card">
+    <div class="topo"><h2></h2><span class="estado"></span></div>
+    <div class="total" data-c="total"></div>
+    <div class="unidade"></div>
+    <dl>
+      <dt>Produção hoje</dt><dd data-c="hoje"></dd>
+      <dt>Último minuto</dt><dd data-c="minuto"></dd>
+      <dt>Gerado pelo simulador nesta sessão</dt><dd data-c="gerados"></dd>
+      <dt>Contado pelo sistema nesta sessão</dt><dd data-c="contados"></dd>
+    </dl>
+    <fieldset><legend>Produção</legend>
+      <button class="principal" data-a="iniciar">Iniciar</button><button data-a="parar">Parar</button>
+      <label>Pulsos por minuto<input type="number" min="1" max="6000" name="velocidade"></label>
+      <button data-a="velocidade">Aplicar</button>
+    </fieldset>
+    <fieldset><legend>Ciclo automático</legend>
+      <label>Produzir (s)<input type="number" min="1" value="60" name="produzir"></label>
+      <label>Parar (s)<input type="number" min="1" value="20" name="pausar"></label>
+      <button data-a="ciclo">Iniciar ciclo</button>
+    </fieldset>
+    <fieldset><legend>Falhas</legend>
+      <button data-a="comunicacao">Cortar comunicação</button>
+      <button data-a="repetirMensagem">Repetir mensagem</button>
+      <button data-a="atrasarMensagem">Mensagem atrasada</button>
+      <button data-a="reiniciarModulo">Reiniciar módulo</button>
+      <button data-a="reiniciarSemMemoria" title="Imita um módulo que perde o contador sem energia. O que não foi lido antes do reinício se perde.">Reiniciar sem memória</button>
+    </fieldset>
+  </section>
+</template>
+<script>
+const numero = new Intl.NumberFormat('pt-BR');
+const $ = (seletor, pai = document) => pai.querySelector(seletor);
+const cards = new Map();
+let simulacao = { ativa: false, maquinas: {} };
+
+const avisar = (texto) => { $('#aviso').textContent = texto; };
+
+async function chamar(rota, corpo) {
+  const r = await fetch(rota, corpo && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) });
+  const dados = await r.json();
+  if (!r.ok) throw new Error(dados.erro);
+  return dados;
+}
+
+function criarCard(codigo) {
+  const card = $('template').content.cloneNode(true).firstElementChild;
+  card.addEventListener('click', async (evento) => {
+    let acao = evento.target.dataset?.a;
+    if (!acao) return;
+    let valor = null;
+    if (acao === 'comunicacao') acao = simulacao.maquinas[codigo].comunicando ? 'cortarComunicacao' : 'restaurarComunicacao';
+    const campos = { velocidade: ['velocidade'], ciclo: ['produzir', 'pausar'] }[acao] ?? [];
+    const entradas = campos.map((nome) => $(`[name=${nome}]`, card));
+    if (!entradas.every((e) => e.value !== '' && e.reportValidity())) return avisar('Preencha com um número inteiro dentro do limite.');
+    if (acao === 'velocidade') valor = entradas[0].valueAsNumber;
+    if (acao === 'ciclo') valor = { produzirSegundos: entradas[0].valueAsNumber, pararSegundos: entradas[1].valueAsNumber };
+    try { await chamar('/api/simulacao/comando', { maquina: codigo, acao, valor }); await atualizar(); } catch (e) { avisar(e.message); }
+  });
+  $('main').append(card);
+  cards.set(codigo, card);
+  return card;
+}
+
+function mostrar(maquina) {
+  const card = cards.get(maquina.codigo) ?? criarCard(maquina.codigo);
+  const m = simulacao.maquinas[maquina.codigo];
+  const ligado = simulacao.ativa && Boolean(m);
+  const escrever = (campo, valor) => { $(`[data-c=${campo}]`, card).textContent = valor === undefined ? '–' : numero.format(valor); };
+  $('h2', card).textContent = `${maquina.codigo} · ${maquina.nome}`;
+  $('.unidade', card).textContent = `${maquina.unidade} no total (demonstração)`;
+  escrever('total', maquina.total); escrever('hoje', maquina.hoje); escrever('minuto', maquina.ultimoMinuto);
+  escrever('gerados', m?.gerados); escrever('contados', m?.contados);
+  const [texto, classe] = !ligado ? ['Simulação desligada', ''] : !m.comunicando ? ['Sem comunicação', 'falha']
+    : m.produzindo ? ['Produzindo', 'produzindo'] : ['Parada', 'parada'];
+  const estado = $('.estado', card);
+  estado.textContent = texto + (ligado && m.ciclo ? ' (ciclo)' : '');
+  estado.className = `estado ${classe}`;
+  for (const b of card.querySelectorAll('button')) b.disabled = !ligado;
+  if (m) {
+    $('[data-a=comunicacao]', card).textContent = m.comunicando ? 'Cortar comunicação' : 'Restaurar comunicação';
+    const velocidade = $('[name=velocidade]', card);
+    if (velocidade.dataset.atual !== String(m.pulsosPorMinuto)) velocidade.value = velocidade.dataset.atual = m.pulsosPorMinuto;
+  }
+}
+
+async function atualizar() {
+  const [situacao, producao] = await Promise.all([chamar('/api/simulacao'), chamar('/api/producao?origem=demo')]);
+  simulacao = situacao;
+  producao.forEach(mostrar);
+  $('#chave').disabled = false;
+  $('#chave').textContent = situacao.ativa ? 'Desativar simulação' : 'Ativar simulação';
+}
+
+$('#chave').addEventListener('click', async () => {
+  try { await chamar('/api/simulacao', { ativa: !simulacao.ativa }); avisar(''); await atualizar(); } catch (e) { avisar(e.message); }
+});
+
+(async function repetir() {
+  try {
+    await atualizar();
+    if (simulacao.ativa && !simulacao.simuladorDisponivel) avisar('O simulador não está respondendo.');
+    else if (/não está respondendo|Sem resposta/.test($('#aviso').textContent)) avisar('');
+  } catch { avisar('Sem resposta do sistema. Tentando novamente…'); }
+  setTimeout(repetir, 1000);
+}());
+</script>
+</body>
+</html>

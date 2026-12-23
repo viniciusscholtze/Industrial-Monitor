@@ -4,8 +4,8 @@ import { iniciarServico, pararServico, processoDe } from './lib/processos.js';
 
 const [comando, ...opcoes] = process.argv.slice(2);
 const segredos = lerSegredos();
-if (!segredos.influxLeitura) {
-  console.error('O sistema ainda não foi configurado. Execute Configurar.cmd.');
+if (!segredos.influxGravacao || !segredos.mqttSimulador) {
+  console.error('Falta configurar o sistema ou esta versão. Execute Configurar.cmd.');
   process.exit(1);
 }
 const servicos = descreverServicos(segredos);

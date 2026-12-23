@@ -9,7 +9,7 @@ import { descreverServicos } from './lib/servicos.js';
 const aleatorio = () => randomBytes(24).toString('base64url');
 
 const segredos = lerSegredos();
-for (const nome of ['chaveInterna', 'mqttNucleo', 'mqttNodeRed', 'nodeRedSenha', 'nodeRedChave',
+for (const nome of ['chaveInterna', 'mqttNucleo', 'mqttNodeRed', 'mqttSimulador', 'nodeRedSenha', 'nodeRedChave',
   'grafanaSenha', 'grafanaChave', 'influxSenha', 'influxAdmin']) segredos[nome] ??= aleatorio();
 segredos.nodeRedHash ??= bcrypt.hashSync(segredos.nodeRedSenha, 10);
 salvarSegredos(segredos);
@@ -26,12 +26,14 @@ function configurarMosquitto() {
     const resumo = pbkdf2Sync(senha, sal, 1000, 64, 'sha512');
     return `${usuario}:$7$1000$${sal.toString('base64')}$${resumo.toString('base64')}`;
   };
+  const usuarios = { nucleo: segredos.mqttNucleo, nodered: segredos.mqttNodeRed, simulador: segredos.mqttSimulador };
   writeFileSync(caminho('dados', 'mosquitto', 'senhas.txt'),
-    `${linhaSenha('nucleo', segredos.mqttNucleo)}\n${linhaSenha('nodered', segredos.mqttNodeRed)}\n`);
+    Object.entries(usuarios).map(([usuario, senha]) => `${linhaSenha(usuario, senha)}\n`).join(''));
   writeFileSync(caminho('dados', 'mosquitto', 'mosquitto.conf'), [
     `listener ${config.portas.mosquitto} ${config.endereco}`,
     readFileSync(caminho('config', 'mosquitto.conf'), 'utf8').trim(),
     `password_file ${caminho('dados', 'mosquitto', 'senhas.txt')}`,
+    `acl_file ${caminho('config', 'mosquitto-permissoes.conf')}`,
     // Em arquivo: no Windows, a saída padrão do Mosquitto fica retida e se perde ao encerrar.
     `log_dest file ${caminho('dados', 'mosquitto', 'mosquitto.log')}`,
     `persistence_location ${caminho('dados', 'mosquitto')}\\`, '',

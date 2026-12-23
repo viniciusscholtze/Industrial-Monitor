@@ -1,6 +1,6 @@
 # Industrial Monitor: planejamento técnico
 
-Versão 1, de 23/12/2026. **Situação: planejamento aprovado; Etapa 1 concluída, aguardando validação.**
+Versão 1, de 23/12/2026. **Situação: planejamento aprovado; Etapas 1 e 2 concluídas; Etapa 2 aguardando validação.**
 
 ## 1. Viabilidade
 
@@ -148,13 +148,13 @@ Na instalação definitiva, o sistema ficará em `C:\IndustrialMonitor`, fora da
 
 Dados reais e simulados ficarão em **repositórios separados**, `producao_real` e `producao_demo`.
 
-Retenção sugerida: 90 dias para leituras detalhadas e prazo indeterminado para totais por minuto.
+Retenção: o SQLite guarda as leituras detalhadas por 7 dias e os totais, inclusive por minuto, sem prazo. O InfluxDB guarda o detalhe sem prazo.
 
 ## 6. Comunicação e regras
 
 ### Mensagem padronizada
 
-Tópico `im/v1/<origem>/<maquina>/leitura`:
+O módulo publica em `im/v1/<origem>/<maquina>/bruto`. O Node-RED padroniza e entrega ao núcleo em `im/v1/<origem>/<maquina>/leitura`:
 
 ```json
 {
@@ -179,7 +179,7 @@ Módulos Modbus normalmente não fornecem `inicializacao` e `sequencia`. O Node-
 | Mensagem perdida | A próxima leitura já traz o total e corrige a diferença |
 | Contador voltou ao limite | Trata como virada, conforme o limite configurado do módulo |
 | Módulo reiniciou do zero | Abre nova sequência, preserva o acumulado e registra o evento |
-| Salto acima do limite configurado | Marca para conferência, sem descartar em silêncio |
+| Salto acima do limite configurado | Não soma, registra um aviso e reavalia nas leituras seguintes. Se o aumento for verdadeiro, ele é aceito assim que o tempo decorrido o tornar possível |
 | Volta após falha de comunicação | Soma a diferença e marca o período como "produção recuperada" |
 
 A leitura, o novo total e a fila do InfluxDB são gravados **em uma única transação**: ou tudo é salvo, ou nada é.

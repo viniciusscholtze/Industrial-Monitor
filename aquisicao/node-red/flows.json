@@ -1,6 +1,112 @@
 [
-  { "id": "aba-diagnostico", "type": "tab", "label": "Diagnóstico", "disabled": false, "info": "Responde ao teste de comunicação de scripts/verificar.js." },
-  { "id": "broker-local", "type": "mqtt-broker", "name": "Mosquitto local", "broker": "127.0.0.1", "port": "${IM_MQTT_PORTA}", "clientid": "im-nodered", "autoConnect": true, "usetls": false, "protocolVersion": "4", "keepalive": "30", "cleansession": false },
-  { "id": "ping-entrada", "type": "mqtt in", "z": "aba-diagnostico", "name": "Recebe teste", "topic": "im/v1/diagnostico/ping", "qos": "1", "datatype": "auto-detect", "broker": "broker-local", "x": 160, "y": 100, "wires": [["pong-saida"]] },
-  { "id": "pong-saida", "type": "mqtt out", "z": "aba-diagnostico", "name": "Responde teste", "topic": "im/v1/diagnostico/pong", "qos": "1", "retain": "false", "broker": "broker-local", "x": 400, "y": 100, "wires": [] }
+    {
+        "id": "aba-diagnostico",
+        "type": "tab",
+        "label": "Diagnóstico",
+        "disabled": false,
+        "info": "Responde ao teste de comunicação de scripts/verificar.js."
+    },
+    {
+        "id": "aba-aquisicao",
+        "type": "tab",
+        "label": "Aquisição",
+        "disabled": false,
+        "info": "Recebe as leituras dos módulos (reais ou simulados), padroniza e entrega ao núcleo."
+    },
+    {
+        "id": "broker-local",
+        "type": "mqtt-broker",
+        "name": "Mosquitto local",
+        "broker": "127.0.0.1",
+        "port": "${IM_MQTT_PORTA}",
+        "clientid": "im-nodered",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": "4",
+        "keepalive": "30",
+        "cleansession": false
+    },
+    {
+        "id": "ping-entrada",
+        "type": "mqtt in",
+        "z": "aba-diagnostico",
+        "name": "Recebe teste",
+        "topic": "im/v1/diagnostico/ping",
+        "qos": "1",
+        "datatype": "auto-detect",
+        "broker": "broker-local",
+        "x": 160,
+        "y": 100,
+        "wires": [
+            [
+                "pong-saida"
+            ]
+        ]
+    },
+    {
+        "id": "pong-saida",
+        "type": "mqtt out",
+        "z": "aba-diagnostico",
+        "name": "Responde teste",
+        "topic": "im/v1/diagnostico/pong",
+        "qos": "1",
+        "retain": "false",
+        "broker": "broker-local",
+        "x": 400,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "bruto-entrada",
+        "type": "mqtt in",
+        "z": "aba-aquisicao",
+        "name": "Leituras dos módulos",
+        "topic": "im/v1/+/+/bruto",
+        "qos": "1",
+        "datatype": "utf8",
+        "broker": "broker-local",
+        "x": 160,
+        "y": 100,
+        "wires": [
+            [
+                "padronizar"
+            ]
+        ]
+    },
+    {
+        "id": "padronizar",
+        "type": "function",
+        "z": "aba-aquisicao",
+        "name": "Padronizar",
+        "func": "// Padroniza a leitura do módulo. A contagem é feita só no núcleo.\nconst [, , origem, maquina] = msg.topic.split('/');\nconst recusar = (motivo) => [null, { topic: 'im/v1/aquisicao/erro', payload: JSON.stringify({ topico: msg.topic, motivo }) }];\nlet m;\ntry { m = JSON.parse(msg.payload); } catch { return recusar('conteúdo não é JSON'); }\nif (!Number.isSafeInteger(m?.contador) || m.contador < 0) return recusar('contador ausente ou inválido');\nreturn [{\n    topic: `im/v1/${origem}/${maquina}/leitura`,\n    payload: JSON.stringify({\n        fonte: m.fonte, inicializacao: m.inicializacao, sequencia: m.sequencia, contador: m.contador,\n        funcionando: m.funcionando ?? null, horario: m.horario ?? new Date().toISOString(),\n    }),\n}, null];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 390,
+        "y": 100,
+        "wires": [
+            [
+                "leitura-saida"
+            ],
+            [
+                "leitura-saida"
+            ]
+        ]
+    },
+    {
+        "id": "leitura-saida",
+        "type": "mqtt out",
+        "z": "aba-aquisicao",
+        "name": "Entrega ao núcleo",
+        "topic": "",
+        "qos": "1",
+        "retain": "false",
+        "broker": "broker-local",
+        "x": 620,
+        "y": 100,
+        "wires": []
+    }
 ]

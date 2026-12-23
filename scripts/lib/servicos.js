@@ -14,7 +14,7 @@ export function descreverServicos(s) {
       argumentos: ['-c', caminho('dados', 'mosquitto', 'mosquitto.conf')],
     },
     {
-      nome: 'influxdb', porta: portas.influxdb, saude: `${url('influxdb')}/health`,
+      nome: 'influxdb', porta: portas.influxdb, saude: `${url('influxdb')}/api/v2/setup`,
       executavel: caminho('ferramentas', 'influxdb', 'influxd.exe'),
       argumentos: [
         '--http-bind-address', `${endereco}:${portas.influxdb}`,
@@ -31,6 +31,8 @@ export function descreverServicos(s) {
         IM_BANCO: caminho('dados', 'sqlite', 'industrial-monitor.db'),
         IM_ENDERECO: endereco, IM_PORTA: String(portas.nucleo), IM_CHAVE_INTERNA: s.chaveInterna,
         IM_MQTT_URL: mqttUrl, IM_MQTT_USUARIO: 'nucleo', IM_MQTT_SENHA: s.mqttNucleo,
+        IM_INFLUX_URL: url('influxdb'), IM_INFLUX_ORG: config.influxdb.organizacao, IM_INFLUX_GRAVACAO: s.influxGravacao,
+        IM_INFLUX_REAL: config.influxdb.repositorios.real, IM_INFLUX_DEMO: config.influxdb.repositorios.demo,
       },
       encerramento: { endereco: `${url('nucleo')}/interno/encerrar`, chave: s.chaveInterna },
     },
@@ -46,6 +48,14 @@ export function descreverServicos(s) {
         IM_ENDERECO: endereco, IM_PORTA: String(portas.nodeRed),
         IM_NODERED_HASH: s.nodeRedHash, IM_NODERED_CHAVE: s.nodeRedChave,
         IM_MQTT_PORTA: String(portas.mosquitto), IM_MQTT_USUARIO: 'nodered', IM_MQTT_SENHA: s.mqttNodeRed,
+      },
+    },
+    {
+      nome: 'simulador', porta: portas.simulador, saude: url('simulador'),
+      executavel: node, argumentos: [caminho('servicos', 'simulador', 'src', 'principal.js')],
+      ambiente: {
+        IM_ENDERECO: endereco, IM_PORTA: String(portas.simulador),
+        IM_MQTT_URL: mqttUrl, IM_MQTT_USUARIO: 'simulador', IM_MQTT_SENHA: s.mqttSimulador,
       },
     },
     {

@@ -5,6 +5,7 @@
     "influxdb": 8086,
     "nodeRed": 1880,
     "nucleo": 8080,
+    "simulador": 8081,
     "grafana": 3000
   },
   "mosquitto": { "pasta": "C:\\Program Files\\mosquitto" },
