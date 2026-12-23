@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Industrial Monitor: operador</title>
+<link rel="stylesheet" href="/comum/estilo.css">
+</head>
+<body>
+<div class="faixa" id="faixa" hidden>DADOS DE DEMONSTRAÇÃO: estas paradas e refugos são simulados</div>
+<header>
+  <h1>Paradas e refugos</h1>
+  <a id="trocar"></a>
+</header>
+<div id="aviso" role="status"></div>
+<main>
+  <div class="card linha" style="margin-top:0"><label class="largo">Seu nome<input id="responsavel" maxlength="60" autocomplete="off"></label></div>
+  <section class="card">
+    <h2>Paradas sem motivo</h2>
+    <div id="pendentes"></div>
+  </section>
+  <section class="card">
+    <h2>Lançar refugo</h2>
+    <p class="nota">Lance zero se o turno não teve refugo. Sem esse lançamento, a qualidade e o OEE ficam indisponíveis.</p>
+    <form id="refugo" class="linha">
+      <label>Máquina<select name="maquina"></select></label>
+      <label>Turno<select name="turno" required></select></label>
+      <label>Quantidade<input type="number" name="quantidade" min="0" step="1" required></label>
+      <label class="largo">Motivo (opcional)<input name="motivo" maxlength="200"></label>
+      <button class="principal">Lançar</button>
+    </form>
+    <h3>Lançamentos dos últimos 7 dias</h3>
+    <div class="rolagem"><table><thead><tr><th>Máquina</th><th>Lançado em</th><th class="n">Quantidade</th><th>Motivo</th><th>Responsável</th><th></th></tr></thead><tbody id="refugos"></tbody></table></div>
+  </section>
+  <section class="card">
+    <h2>Paradas classificadas nos últimos 7 dias</h2>
+    <div class="rolagem"><table><thead><tr><th>Máquina</th><th>Início</th><th>Duração</th><th>Motivo</th><th>Observações</th><th>Responsável</th><th></th></tr></thead><tbody id="classificadas"></tbody></table></div>
+  </section>
+</main>
+<script src="/comum/comum.js"></script>
+<script>
+const origem = new URLSearchParams(location.search).get('origem') === 'demo' ? 'demo' : 'real';
+const demo = origem === 'demo';
+$('#faixa').hidden = !demo;
+$('#trocar').href = demo ? '/operador' : '/operador?origem=demo';
+$('#trocar').textContent = demo ? 'Ver máquinas reais' : 'Ver demonstração';
+const formulario = $('#refugo');
+const responsavel = $('#responsavel');
+const formularios = new Map(); // paradas em edição, para a atualização automática não apagar o que foi digitado
+let motivos = [];
+let editando = null;
+
+function exigirNome() {
+  if (!responsavel.value.trim()) { responsavel.focus(); throw new Error('Preencha o seu nome antes de registrar.'); }
+  return responsavel.value;
+}
+const duracaoDe = (p) => duracaoTexto((new Date(p.fim ?? Date.now()) - new Date(p.inicio)) / 1000);
+const linha = (...celulas) => criar('tr', {}, ...celulas.map((c) => (c instanceof Element && c.tagName === 'TD' ? c : criar('td', {}, c ?? ''))));
+
+function criarFormulario(p) {
+  const motivo = criar('select', { required: true }, criar('option', { value: '' }, 'Escolha…'), ...motivos.map((m) => criar('option', { value: m.id }, m.nome)));
+  motivo.value = p.motivoId ?? '';
+  const programada = criar('input', { type: 'checkbox', checked: p.programada });
+  const observacoes = criar('input', { maxLength: 500, value: p.observacoes });
+  const titulo = criar('strong');
+  const elemento = criar('form', {
+    className: 'linha', style: 'border-top:1px solid #e3e8ed;padding-top:12px',
+    onsubmit: async (e) => {
+      e.preventDefault();
+      if (await tentar(() => chamar('/api/paradas/classificar', {
+        id: p.id, motivoId: Number(motivo.value), programada: programada.checked, observacoes: observacoes.value, responsavel: exigirNome(),
+      }), 'Parada registrada.')) { formularios.delete(p.id); editando = null; await atualizar(); }
+    },
+  }, criar('div', { style: 'flex:1 1 100%' }, titulo), criar('label', {}, 'Motivo', motivo),
+  criar('label', { className: 'largo' }, 'Observações (opcional)', observacoes),
+  criar('label', { title: 'Parada planejada com antecedência. Não reduz a eficiência.' }, programada, ' Parada programada'),
+  criar('button', { className: 'principal' }, 'Salvar'));
+  return { elemento, titulo };
+}
+
+function mostrarParadas(paradas) {
+  const abertas = paradas.filter((p) => p.motivoId === null || p.id === editando);
+  const elementos = abertas.map((p) => {
+    if (!formularios.has(p.id)) formularios.set(p.id, criarFormulario(p));
+    const f = formularios.get(p.id);
+    f.titulo.textContent = `${p.maquina} · ${p.nomeMaquina}: ${dataHora(p.inicio)}, ${duracaoDe(p)}${p.emAndamento ? ' (em andamento)' : ''}`;
+    return f.elemento;
+  });
+  const alvo = $('#pendentes');
+  const mudou = elementos.length !== alvo.children.length || elementos.some((e, i) => alvo.children[i] !== e);
+  if (!elementos.length) alvo.replaceChildren(criar('p', { className: 'nota' }, 'Nenhuma parada aguardando motivo.'));
+  else if (mudou) alvo.replaceChildren(...elementos);
+
+  $('#classificadas').replaceChildren(...paradas.filter((p) => p.motivoId !== null).map((p) => linha(
+    p.maquina, dataHora(p.inicio), duracaoDe(p) + (p.emAndamento ? ' (em andamento)' : ''), p.motivo + (p.programada ? ' (programada)' : ''),
+    p.observacoes, p.responsavel,
+    criar('button', { onclick: () => { formularios.delete(p.id); editando = p.id; mostrarParadas(paradas); formularios.get(p.id).elemento.scrollIntoView({ block: 'center' }); } }, 'Corrigir'))));
+}
+
+async function carregarTurnos() {
+  const codigo = formulario.maquina.value;
+  if (!codigo) return;
+  const turnos = await chamar(`/api/turnos?origem=${origem}&maquina=${encodeURIComponent(codigo)}`);
+  const escolhido = formulario.turno.value;
+  formulario.turno.replaceChildren(...(turnos.length ? turnos.map((t) => criar('option', { value: t.inicio },
+    `${t.nome}, ${dataHora(t.inicio)}: ${numero.format(t.unidades)} produzidas${t.refugos === null ? ', refugo não lançado' : `, ${numero.format(t.refugos)} de refugo`}`))
+    : [criar('option', { value: '' }, 'Nenhum turno cadastrado')]));
+  if (turnos.some((t) => String(t.inicio) === escolhido)) formulario.turno.value = escolhido;
+}
+
+async function atualizar() {
+  const [paradas, refugos] = await Promise.all([chamar(`/api/paradas?origem=${origem}`), chamar(`/api/refugos?origem=${origem}`)]);
+  mostrarParadas(paradas);
+  $('#refugos').replaceChildren(...refugos.map((r) => linha(r.maquina, dataHora(r.lancadoEm),
+    criar('td', { className: 'n' }, `${numero.format(r.quantidade)} ${r.unidade}`), r.motivo, r.responsavel,
+    criar('button', {
+      onclick: async () => {
+        if (!confirm('Cancelar este lançamento de refugo?')) return;
+        if (await tentar(() => chamar('/api/refugos/cancelar', { id: r.id, responsavel: exigirNome() }), 'Lançamento cancelado.')) { await atualizar(); await carregarTurnos(); }
+      },
+    }, 'Cancelar'))));
+}
+
+formulario.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const enviado = await tentar(() => chamar('/api/refugos', {
+    origem, maquina: formulario.maquina.value, turnoInicio: Number(formulario.turno.value),
+    quantidade: formulario.quantidade.valueAsNumber, motivo: formulario.motivo.value, responsavel: exigirNome(),
+  }), 'Refugo lançado.');
+  if (!enviado) return;
+  formulario.quantidade.value = ''; formulario.motivo.value = '';
+  await atualizar(); await carregarTurnos();
+});
+formulario.maquina.addEventListener('change', () => tentar(carregarTurnos));
+
+tentar(async () => {
+  const [lista, maquinas] = await Promise.all([chamar('/api/motivos'), chamar('/api/maquinas')]);
+  motivos = lista;
+  formulario.maquina.replaceChildren(...maquinas.map((m) => criar('option', { value: m.codigo }, `${m.codigo} · ${m.nome}`)));
+  await carregarTurnos();
+  await atualizar();
+});
+setInterval(() => atualizar().catch(() => avisar('Sem resposta do sistema. Tentando novamente…')), 5000);
+</script>
+</body>
+</html>

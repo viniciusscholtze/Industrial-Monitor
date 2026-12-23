@@ -4,7 +4,7 @@ O simulador imita os módulos que receberão os sensores. Seus dados seguem o me
 
 ## Uso
 
-1. Execute `Iniciar.cmd` e abra http://127.0.0.1:8080.
+1. Execute `Iniciar.cmd` e abra http://127.0.0.1:8080/simulador.
 2. Clique em **Ativar simulação** e depois em **Iniciar**, na máquina desejada.
 3. Compare "Gerado pelo simulador" com "Contado pelo sistema". Os números podem diferir por um instante, até a próxima leitura.
 

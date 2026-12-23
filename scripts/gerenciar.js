@@ -4,7 +4,7 @@ import { iniciarServico, pararServico, processoDe } from './lib/processos.js';
 
 const [comando, ...opcoes] = process.argv.slice(2);
 const segredos = lerSegredos();
-if (!segredos.influxGravacao || !segredos.mqttSimulador) {
+if (!segredos.influxGravacao || !segredos.mqttSimulador || !segredos.adminSenha) {
   console.error('Falta configurar o sistema ou esta versão. Execute Configurar.cmd.');
   process.exit(1);
 }

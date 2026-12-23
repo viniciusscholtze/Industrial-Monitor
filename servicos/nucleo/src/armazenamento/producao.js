@@ -38,7 +38,7 @@ export function criarProducao(banco, registrarEvento) {
     enfileirar: banco.prepare('INSERT INTO fila_influx (origem, linha) VALUES (?, ?)'),
     limpar: banco.prepare('DELETE FROM leituras WHERE recebida_em < ?'),
     resumo: banco.prepare(`
-      SELECT m.codigo, m.nome, m.unidade_plural AS unidade, COALESCE(c.total, 0) AS total,
+      SELECT m.id, m.codigo, m.nome, m.unidade_plural AS unidade, COALESCE(c.total, 0) AS total,
         (SELECT COALESCE(SUM(unidades), 0) FROM producao_minuto p
           WHERE p.maquina_id = m.id AND p.origem = @origem AND p.minuto >= @inicioDia) AS hoje,
         (SELECT COALESCE(SUM(l.incremento), 0) FROM leituras l JOIN fontes_sinal f ON f.id = l.fonte_id
@@ -48,7 +48,7 @@ export function criarProducao(banco, registrarEvento) {
         (SELECT MAX(e.recebida_em) FROM estado_fonte e JOIN fontes_sinal f ON f.id = e.fonte_id
           WHERE f.maquina_id = m.id AND f.origem = @origem) AS ultimaLeitura
       FROM maquinas m LEFT JOIN contadores c ON c.maquina_id = m.id AND c.origem = @origem
-      WHERE m.ativa = 1 ORDER BY m.codigo`),
+      WHERE m.ativa = 1 AND m.monitoramento_ativo = 1 ORDER BY m.codigo`),
     porSessao: banco.prepare(`
       SELECT COALESCE(SUM(i.unidades), 0) AS unidades
       FROM inicializacoes_fonte i JOIN fontes_sinal f ON f.id = i.fonte_id

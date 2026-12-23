@@ -2,7 +2,7 @@
 
 Monitoramento local de produção e eficiência de máquinas industriais. O sistema apenas lê sinais; ele não controla as máquinas.
 
-**Situação:** Etapa 3 concluída. O sistema conta, armazena e mostra a produção simulada das duas máquinas. Metas, eficiência, controle de paradas, relatórios e a ligação com sensores reais ainda serão desenvolvidos.
+**Situação:** Etapa 4 concluída. O sistema conta a produção simulada das duas máquinas e acompanha metas, paradas, refugos e eficiência. Relatórios e a ligação com sensores reais ainda serão desenvolvidos.
 
 Depois de iniciar, abra no navegador:
 
@@ -10,7 +10,9 @@ Depois de iniciar, abra no navegador:
 |---|---|
 | Painel das máquinas | http://127.0.0.1:8080/painel |
 | Painel de demonstração | http://127.0.0.1:8080/painel-demo |
-| Simulador | http://127.0.0.1:8080 |
+| Paradas e refugos | http://127.0.0.1:8080/operador |
+| Configuração | http://127.0.0.1:8080/configuracao |
+| Simulador | http://127.0.0.1:8080/simulador |
 
 | Arquivo | O que faz |
 |---|---|
@@ -21,6 +23,7 @@ Depois de iniciar, abra no navegador:
 
 - [Instalação e solução de problemas](docs/INSTALACAO.md)
 - [Painéis](docs/PAINEIS.md)
+- [Metas, paradas e eficiência](docs/EFICIENCIA.md)
 - [Simulador e contagem](docs/SIMULADOR.md)
 - [Planejamento técnico](docs/PLANEJAMENTO.md)
 

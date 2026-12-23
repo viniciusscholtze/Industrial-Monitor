@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Industrial Monitor: configuração</title>
+<link rel="stylesheet" href="/comum/estilo.css">
+<style>
+  .turno { border: 1px solid #d3dae1; border-radius: 8px; padding: 14px; margin-top: 12px; }
+  .dias { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+  .valor { max-width: 340px; overflow-wrap: anywhere; font-size: 13px; }
+</style>
+</head>
+<body>
+<header><h1>Configuração</h1><button id="sair" hidden>Sair</button></header>
+<div id="aviso" role="status"></div>
+<main>
+  <form id="entrada" class="card linha" hidden>
+    <label>Senha de administrador<input type="password" name="senha" autocomplete="current-password" required></label>
+    <button class="principal">Entrar</button>
+  </form>
+  <div id="conteudo" hidden>
+    <div class="card linha" style="margin-top:0">
+      <label class="largo">Máquina<select id="maquina"></select></label>
+      <button id="nova">Cadastrar nova máquina</button>
+    </div>
+    <div id="editor"></div>
+    <details class="card"><summary>Histórico de alterações</summary>
+      <div class="rolagem"><table><thead><tr><th>Quando</th><th>Quem</th><th>O quê</th><th>Antes</th><th>Depois</th></tr></thead><tbody id="auditoria"></tbody></table></div>
+    </details>
+  </div>
+</main>
+<script src="/comum/comum.js"></script>
+<script>
+const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+let maquinas = [];
+
+const campo = (rotulo, entrada, classe = '') => criar('label', { className: classe }, rotulo, entrada);
+const textoCampo = (value, extra = {}) => criar('input', { value, required: true, maxLength: 80, ...extra });
+const numeroCampo = (valor, extra = {}) => criar('input', { type: 'number', min: 1, step: 1, value: valor ?? '', ...extra });
+const lerNumero = (entrada) => (entrada.value === '' ? null : entrada.valueAsNumber);
+const caixa = (rotulo, checked) => {
+  const entrada = criar('input', { type: 'checkbox', checked });
+  return [criar('label', {}, entrada, ` ${rotulo}`), entrada];
+};
+const salvar = (rota, dados, mensagem, codigo) => tentar(async () => { await chamar(rota, dados); await carregar(codigo); }, mensagem);
+
+function formularioMaquina(m) {
+  const nova = !m;
+  const e = {
+    codigo: textoCampo(m?.codigo ?? '', { disabled: !nova, maxLength: 20 }), nome: textoCampo(m?.nome ?? ''),
+    descricao: textoCampo(m?.descricao ?? '', { required: false, maxLength: 500 }), tipo: textoCampo(m?.tipo ?? '', { maxLength: 60 }),
+    unidadeSingular: textoCampo(m?.unidadeSingular ?? '', { disabled: !nova, maxLength: 30 }), unidadePlural: textoCampo(m?.unidadePlural ?? '', { disabled: !nova, maxLength: 30 }),
+    intervaloInatividade: numeroCampo(m?.intervaloInatividade ?? 60, { required: true }),
+  };
+  const [rotuloMonitor, monitoramentoAtivo] = caixa('Monitorar esta máquina', m?.monitoramentoAtivo ?? true);
+  const [rotuloAtiva, ativa] = caixa('Máquina ativa', m?.ativa ?? true);
+  return criar('form', {
+    className: 'card',
+    onsubmit: (evento) => {
+      evento.preventDefault();
+      const dados = Object.fromEntries(Object.entries(e).map(([k, v]) => [k, v.type === 'number' ? lerNumero(v) : v.value]));
+      salvar('/api/configuracao/maquina', { ...dados, nova, monitoramentoAtivo: monitoramentoAtivo.checked, ativa: ativa.checked }, 'Máquina salva.', e.codigo.value.trim().toUpperCase());
+    },
+  }, criar('h2', {}, nova ? 'Nova máquina' : 'Dados da máquina'),
+  criar('div', { className: 'linha' }, campo('Código', e.codigo), campo('Nome', e.nome, 'largo'), campo('Tipo', e.tipo)),
+  criar('div', { className: 'linha' }, campo('Descrição', e.descricao, 'largo')),
+  criar('div', { className: 'linha' }, campo('Unidade (singular)', e.unidadeSingular), campo('Unidade (plural)', e.unidadePlural),
+    campo('Segundos sem pulsos até deixar de "Produzindo"', e.intervaloInatividade)),
+  criar('p', { className: 'nota' }, nova ? 'O código e a unidade não podem ser mudados depois. O sensor será associado na etapa de instalação física.' : 'O código e a unidade não mudam, para preservar o histórico.'),
+  criar('div', { className: 'linha' }, rotuloMonitor, rotuloAtiva, criar('button', { className: 'principal' }, 'Salvar máquina')));
+}
+
+function formularioParametros(m) {
+  const p = m.parametros;
+  const ciclo = numeroCampo(p.cicloIdeal, { min: 0.0001, step: 'any' });
+  const velocidade = numeroCampo(p.cicloIdeal ? Number((60 / p.cicloIdeal).toFixed(3)) : null, { min: 0.0001, step: 'any' });
+  const converter = (de, para) => { para.value = de.valueAsNumber > 0 ? Number((60 / de.valueAsNumber).toFixed(6)) : ''; };
+  ciclo.addEventListener('input', () => converter(ciclo, velocidade));
+  velocidade.addEventListener('input', () => converter(velocidade, ciclo));
+  const metas = { metaHora: numeroCampo(p.metaHora), metaTurno: numeroCampo(p.metaTurno), metaDia: numeroCampo(p.metaDia) };
+  return criar('form', {
+    className: 'card',
+    onsubmit: (evento) => {
+      evento.preventDefault();
+      const parametros = { cicloIdeal: lerNumero(ciclo), ...Object.fromEntries(Object.entries(metas).map(([k, v]) => [k, lerNumero(v)])) };
+      salvar('/api/configuracao/parametros', { maquina: m.codigo, parametros }, 'Metas salvas. Valem a partir do turno em andamento.', m.codigo);
+    },
+  }, criar('h2', {}, 'Velocidade ideal e metas'),
+  criar('p', { className: 'nota' }, `Em ${m.unidadePlural}. Deixe em branco o que ainda não souber: o indicador aparecerá como indisponível.`),
+  criar('div', { className: 'linha' }, campo('Velocidade ideal (por minuto)', velocidade), campo('Ciclo ideal (segundos por unidade)', ciclo)),
+  criar('div', { className: 'linha' }, campo('Meta por hora', metas.metaHora), campo('Meta por turno', metas.metaTurno), campo('Meta diária', metas.metaDia),
+    criar('button', { className: 'principal' }, 'Salvar metas')));
+}
+
+function formularioTurnos(m) {
+  const lista = criar('div');
+  const hora = (value) => criar('input', { type: 'time', required: true, value });
+  const leitores = new Map();
+
+  function adicionarTurno(t) {
+    const nome = textoCampo(t.nome, { maxLength: 60 });
+    const [inicio, fim] = [hora(t.inicio), hora(t.fim)];
+    const dias = DIAS.map((d, i) => caixa(d, t.dias.includes(i)));
+    const pausas = criar('div');
+    const leitoresPausa = new Map();
+    const adicionarPausa = (p) => {
+      const [n, i, f] = [textoCampo(p.nome, { maxLength: 60 }), hora(p.inicio), hora(p.fim)];
+      const linha = criar('div', { className: 'linha' }, campo('Pausa', n), campo('Início', i), campo('Fim', f),
+        criar('button', { type: 'button', onclick: () => { leitoresPausa.delete(linha); linha.remove(); } }, 'Remover pausa'));
+      leitoresPausa.set(linha, () => ({ nome: n.value, inicio: i.value, fim: f.value }));
+      pausas.append(linha);
+    };
+    t.pausas.forEach(adicionarPausa);
+    const bloco = criar('div', { className: 'turno' },
+      criar('div', { className: 'linha', style: 'margin-top:0' }, campo('Turno', nome), campo('Início', inicio), campo('Fim', fim),
+        criar('button', { type: 'button', onclick: () => { leitores.delete(bloco); bloco.remove(); } }, 'Remover turno')),
+      criar('div', { className: 'dias' }, ...dias.map(([rotulo]) => rotulo)), pausas,
+      criar('div', { className: 'linha' }, criar('button', { type: 'button', onclick: () => adicionarPausa({ nome: '', inicio: '', fim: '' }) }, 'Adicionar pausa')));
+    leitores.set(bloco, () => ({
+      nome: nome.value, inicio: inicio.value, fim: fim.value,
+      dias: dias.flatMap(([, entrada], i) => (entrada.checked ? [i] : [])), pausas: [...leitoresPausa.values()].map((ler) => ler()),
+    }));
+    lista.append(bloco);
+  }
+  m.turnos.forEach(adicionarTurno);
+  return criar('form', {
+    className: 'card',
+    onsubmit: (evento) => {
+      evento.preventDefault();
+      salvar('/api/configuracao/turnos', { maquina: m.codigo, turnos: [...leitores.values()].map((ler) => ler()) }, 'Turnos salvos. Valem a partir do turno em andamento.', m.codigo);
+    },
+  }, criar('h2', {}, 'Turnos e pausas'),
+  criar('p', { className: 'nota' }, 'Marque os dias em que o turno começa. Se terminar depois da meia-noite, basta informar o horário de fim.'),
+  lista, criar('div', { className: 'linha' },
+    criar('button', { type: 'button', onclick: () => adicionarTurno({ nome: '', inicio: '', fim: '', dias: [1, 2, 3, 4, 5], pausas: [] }) }, 'Adicionar turno'),
+    criar('button', { className: 'principal' }, 'Salvar turnos')));
+}
+
+function mostrarMaquina() {
+  const m = maquinas.find((x) => x.codigo === $('#maquina').value);
+  $('#editor').replaceChildren(...(m ? [formularioParametros(m), formularioTurnos(m), formularioMaquina(m)] : []));
+}
+
+async function carregar(codigo) {
+  try {
+    maquinas = await chamar('/api/configuracao');
+  } catch (erro) {
+    if (erro.codigo !== 401) throw erro;
+    $('#entrada').hidden = false; $('#conteudo').hidden = true; $('#sair').hidden = true;
+    $('#entrada').senha.focus();
+    return;
+  }
+  $('#entrada').hidden = true; $('#conteudo').hidden = false; $('#sair').hidden = false;
+  $('#maquina').replaceChildren(...maquinas.map((m) => criar('option', { value: m.codigo }, `${m.codigo} · ${m.nome}${m.ativa ? '' : ' (inativa)'}`)));
+  if (codigo) $('#maquina').value = codigo;
+  mostrarMaquina();
+  const auditoria = await chamar('/api/auditoria');
+  $('#auditoria').replaceChildren(...auditoria.map((a) => criar('tr', {},
+    criar('td', {}, dataHora(a.horario)), criar('td', {}, a.usuario), criar('td', {}, `${a.acao} ${a.entidade}${a.maquina ? ` ${a.maquina}` : ''}`),
+    criar('td', { className: 'valor' }, a.anterior ?? ''), criar('td', { className: 'valor' }, a.novo ?? ''))));
+}
+
+$('#entrada').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const { senha } = e.target;
+  tentar(async () => { await chamar('/api/entrar', { senha: senha.value }); senha.value = ''; avisar(''); await carregar(); });
+});
+$('#sair').addEventListener('click', () => tentar(async () => { await chamar('/api/sair', {}); await carregar(); }));
+$('#maquina').addEventListener('change', mostrarMaquina);
+$('#nova').addEventListener('click', () => $('#editor').replaceChildren(formularioMaquina(null)));
+tentar(carregar);
+</script>
+</body>
+</html>

@@ -3,6 +3,7 @@
 | Painel | Endereço | Conteúdo |
 |---|---|---|
 | Visão geral | http://127.0.0.1:8080/painel | Situação e produção de hoje, atualizadas a cada 5 segundos |
+| Metas e eficiência | Botão no topo da visão geral | Disponibilidade, performance, qualidade, OEE, metas e o motivo de um indicador faltar |
 | Histórico | Botão no topo da visão geral | Produção por hora, dia, semana ou mês, no período escolhido |
 | Demonstração | http://127.0.0.1:8080/painel-demo | Os mesmos painéis com dados do simulador e faixa amarela |
 

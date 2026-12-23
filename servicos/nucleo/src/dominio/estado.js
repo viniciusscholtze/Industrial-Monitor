@@ -8,6 +8,9 @@ export const ESTADOS = {
   sem_sensor: 5,
 };
 
+/** Valor enviado aos painéis quando um indicador não pode ser calculado; eles o mostram como "Indisponível". */
+export const INDISPONIVEL = -1_000_000_000_000;
+
 /**
  * Classifica a máquina. Falta de comunicação e falta de sensor nunca são tratadas como parada.
  * fonte: null quando a máquina ainda não tem sensor cadastrado.

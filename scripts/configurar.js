@@ -9,7 +9,7 @@ import { descreverServicos } from './lib/servicos.js';
 const aleatorio = () => randomBytes(24).toString('base64url');
 
 const segredos = lerSegredos();
-for (const nome of ['chaveInterna', 'mqttNucleo', 'mqttNodeRed', 'mqttSimulador', 'nodeRedSenha', 'nodeRedChave',
+for (const nome of ['chaveInterna', 'mqttNucleo', 'mqttNodeRed', 'mqttSimulador', 'adminSenha', 'nodeRedSenha', 'nodeRedChave',
   'grafanaSenha', 'grafanaChave', 'influxSenha', 'influxAdmin']) segredos[nome] ??= aleatorio();
 segredos.nodeRedHash ??= bcrypt.hashSync(segredos.nodeRedSenha, 10);
 salvarSegredos(segredos);

@@ -1,5 +1,7 @@
 /** Modelos dos painéis do Grafana. Após alterar, execute: npm run paineis */
 
+import { INDISPONIVEL } from '../servicos/nucleo/src/dominio/estado.js';
+
 const AZUL = '#257de0';
 const ESTADOS = {
   0: ['Desligada', '#6f7c88'],
@@ -20,11 +22,14 @@ const FUSO = 'import "timezone"\noption location = timezone.fixed(offset: -3h)\n
 const deslocamentoDa = (janela) => `if "${janela}" == "1w" then 4d else 0d`;
 
 const DE_CADA_MAQUINA = '|> filter(fn: (r) => r.maquina == "${maquina}")';
-const situacaoAtual = (campo, filtro = DE_CADA_MAQUINA) => `from(bucket: v.defaultBucket)
-  |> range(start: -20s)
-  |> filter(fn: (r) => r._measurement == "situacao" and r._field == "${campo}")
+const valorAtual = (medicao, segundos) => (campo, filtro = DE_CADA_MAQUINA) => `from(bucket: v.defaultBucket)
+  |> range(start: -${segundos}s)
+  |> filter(fn: (r) => r._measurement == "${medicao}" and r._field == "${campo}")
   ${filtro}
   |> last()`;
+const situacaoAtual = valorAtual('situacao', 20);
+const indicadorAtual = valorAtual('indicadores', 40);
+const semValor = [{ type: 'value', options: { [INDISPONIVEL]: { text: 'Indisponível', index: 0 } } }];
 
 const mapaEstados = [{
   type: 'value',
@@ -43,13 +48,14 @@ function criarPainel(origem, dados) {
   };
 }
 
+/** campos: [consulta, nome, unidade do Grafana, casas decimais] */
 const numeros = (titulo, gridPos, campos, extra = {}) => ({
   type: 'stat', title: titulo, gridPos,
-  consultas: campos.map(([campo]) => situacaoAtual(campo)),
+  consultas: campos.map(([consulta]) => consulta),
   fieldConfig: {
-    defaults: { decimals: 0, unit: 'locale', noValue: '–', color: { mode: 'fixed', fixedColor: 'text' } },
-    overrides: campos.map(([, nome], i) => ({
-      matcher: { id: 'byFrameRefID', options: 'ABCDEFGH'[i] }, properties: [{ id: 'displayName', value: nome }],
+    defaults: { decimals: 0, unit: 'locale', noValue: '–', mappings: semValor, color: { mode: 'fixed', fixedColor: 'text' } },
+    overrides: campos.map(([, nome, unidade = 'locale', casas = 0], i) => ({
+      matcher: { id: 'byFrameRefID', options: 'ABCDEFGH'[i] }, properties: [{ id: 'displayName', value: nome }, { id: 'unit', value: unidade }, { id: 'decimals', value: casas }],
     })),
   },
   options: {
@@ -120,20 +126,32 @@ function montar(origem, { uid, titulo, periodo, atualizacao, variaveis = [], pai
   };
 }
 
+const linhaDoTempo = (y) => ({
+  type: 'state-timeline', title: 'Situação das máquinas ao longo do dia', gridPos: posicao(0, y, 24, 6),
+  consultas: [`from(bucket: v.defaultBucket)
+  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+  |> filter(fn: (r) => r._measurement == "situacao" and r._field == "estado")
+  |> group(columns: ["maquina"])
+  |> aggregateWindow(every: if int(v: v.windowPeriod) < int(v: 10s) then 10s else v.windowPeriod, fn: last, createEmpty: true, timeSrc: "_start")
+  |> keep(columns: ["_time", "_value", "maquina"])`],
+  fieldConfig: { defaults: { displayName: '${__field.labels.maquina}', mappings: mapaEstados, color: { mode: 'fixed', fixedColor: '#6f7c88' }, custom: { fillOpacity: 100, lineWidth: 0, spanNulls: false } }, overrides: [] },
+  options: { mergeValues: true, showValue: 'never', alignValue: 'left', rowHeight: 0.7, legend: { showLegend: true, displayMode: 'list', placement: 'bottom' }, tooltip: { mode: 'single', sort: 'none' } },
+});
+
 const visaoGeral = (origem) => montar(origem, {
   uid: 'geral', titulo: 'Visão geral', periodo: ['now/d', 'now'], atualizacao: '5s',
   paineis: [
     {
-      type: 'stat', title: 'Produção de hoje por unidade', gridPos: posicao(0, 0, 9, 4),
+      type: 'stat', title: 'Produção de hoje por unidade', gridPos: posicao(0, 0, 8, 4),
       consultas: [`${situacaoAtual('hoje', '')}
   |> group(columns: ["unidade"])
   |> sum()`],
       fieldConfig: { defaults: { displayName: '${__field.labels.unidade}', decimals: 0, unit: 'locale', noValue: 'Sistema sem dados', color: { mode: 'fixed', fixedColor: 'text' } }, overrides: [] },
       options: { reduceOptions: { calcs: ['lastNotNull'], fields: '', values: false }, textMode: 'value_and_name', colorMode: 'value', graphMode: 'none', justifyMode: 'center', orientation: 'vertical', wideLayout: false },
     },
-    ...[['Máquinas produzindo', 9, 'r._value == 2'], ['Máquinas sem produzir', 14, 'r._value == 0 or r._value == 1 or r._value == 3'], ['Máquinas sem sinal', 19, 'r._value >= 4']]
+    ...[['Máquinas produzindo', 8, 'r._value == 2'], ['Máquinas sem produzir', 12, 'r._value == 0 or r._value == 1 or r._value == 3'], ['Máquinas sem sinal', 16, 'r._value >= 4']]
       .map(([title, x, condicao]) => ({
-        type: 'stat', title, gridPos: posicao(x, 0, 5, 4),
+        type: 'stat', title, gridPos: posicao(x, 0, 4, 4),
         consultas: [`${situacaoAtual('estado', '')}
   |> group()
   |> map(fn: (r) => ({_value: if ${condicao} then 1 else 0, _time: r._time}))
@@ -143,25 +161,55 @@ const visaoGeral = (origem) => montar(origem, {
         options: { reduceOptions: { calcs: ['lastNotNull'], fields: '', values: false }, textMode: 'value', colorMode: 'value', graphMode: 'none', justifyMode: 'center', orientation: 'auto' },
       })),
     {
+      type: 'stat', title: 'Eficiência média (OEE)', gridPos: posicao(20, 0, 4, 4),
+      consultas: [`${indicadorAtual('oee', '')}
+  |> filter(fn: (r) => r._value >= 0.0)
+  |> group()
+  |> mean()`],
+      description: 'Média simples das máquinas com OEE disponível.',
+      fieldConfig: { defaults: { displayName: 'Eficiência média', decimals: 1, unit: 'percentunit', noValue: 'Indisponível', color: { mode: 'fixed', fixedColor: 'text' } }, overrides: [] },
+      options: { reduceOptions: { calcs: ['lastNotNull'], fields: '', values: false }, textMode: 'value', colorMode: 'value', graphMode: 'none', justifyMode: 'center', orientation: 'auto' },
+    },
+    {
       type: 'stat', title: '${maquina:text}', gridPos: posicao(0, 4, 12, 3), ...porMaquina,
       consultas: [situacaoAtual('estado')],
       fieldConfig: { defaults: { displayName: 'Situação', mappings: mapaEstados, noValue: 'Sistema sem dados', color: { mode: 'fixed', fixedColor: '#6f7c88' } }, overrides: [] },
       options: { reduceOptions: { calcs: ['lastNotNull'], fields: '', values: false }, textMode: 'value', colorMode: 'background_solid', graphMode: 'none', justifyMode: 'center', orientation: 'auto', wideLayout: false },
     },
-    numeros('${maquina:text}: produção', posicao(0, 7, 12, 5),
-      [['hoje', 'Hoje'], ['ultimo_minuto', 'Último minuto'], ['ultima_hora', 'Última hora'], ['total', 'Acumulado']], porMaquina),
-    barras('${maquina:text}: produção por hora, hoje', posicao(0, 12, 12, 8), producaoPorPeriodo('1h'), porMaquina),
+    numeros('${maquina:text}: produção', posicao(0, 7, 12, 4),
+      [[situacaoAtual('hoje'), 'Hoje'], [situacaoAtual('ultimo_minuto'), 'Último minuto'], [situacaoAtual('ultima_hora'), 'Última hora'], [situacaoAtual('total'), 'Acumulado']], porMaquina),
+    numeros('${maquina:text}: meta e eficiência', posicao(0, 11, 12, 4), [
+      [indicadorAtual('meta_dia'), 'Meta do dia'], [indicadorAtual('meta_percentual'), 'Meta atingida', 'percentunit', 1],
+      [indicadorAtual('oee'), 'Eficiência (OEE)', 'percentunit', 1],
+      [indicadorAtual('segundos_funcionando'), 'Funcionando', 'dthms'], [indicadorAtual('segundos_parada'), 'Parada', 'dthms'],
+    ], porMaquina),
+    barras('${maquina:text}: produção por hora, hoje', posicao(0, 15, 12, 8), producaoPorPeriodo('1h'), porMaquina),
+    linhaDoTempo(23),
+  ],
+});
+
+const eficiencia = (origem) => montar(origem, {
+  uid: 'eficiencia', titulo: 'Metas e eficiência', periodo: ['now/d', 'now'], atualizacao: '5s',
+  paineis: [
     {
-      type: 'state-timeline', title: 'Situação das máquinas ao longo do dia', gridPos: posicao(0, 20, 24, 6),
-      consultas: [`from(bucket: v.defaultBucket)
-  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
-  |> filter(fn: (r) => r._measurement == "situacao" and r._field == "estado")
-  |> group(columns: ["maquina"])
-  |> aggregateWindow(every: if int(v: v.windowPeriod) < int(v: 10s) then 10s else v.windowPeriod, fn: last, createEmpty: true, timeSrc: "_start")
-  |> keep(columns: ["_time", "_value", "maquina"])`],
-      fieldConfig: { defaults: { displayName: '${__field.labels.maquina}', mappings: mapaEstados, color: { mode: 'fixed', fixedColor: '#6f7c88' }, custom: { fillOpacity: 100, lineWidth: 0, spanNulls: false } }, overrides: [] },
-      options: { mergeValues: true, showValue: 'never', alignValue: 'left', rowHeight: 0.7, legend: { showLegend: true, displayMode: 'list', placement: 'bottom' }, tooltip: { mode: 'single', sort: 'none' } },
+      type: 'stat', title: '${maquina:text}: situação dos indicadores', gridPos: posicao(0, 0, 12, 3), ...porMaquina,
+      consultas: [`${indicadorAtual('aviso')}
+  |> keep(columns: ["_value"])`],
+      fieldConfig: { defaults: { noValue: 'Sistema sem dados', color: { mode: 'fixed', fixedColor: 'text' } }, overrides: [] },
+      options: { reduceOptions: { calcs: ['lastNotNull'], fields: '/.*/', values: false }, textMode: 'value', colorMode: 'none', graphMode: 'none', justifyMode: 'center', orientation: 'auto', text: { valueSize: 20 } },
     },
+    numeros('${maquina:text}: eficiência do turno', posicao(0, 3, 12, 5), [
+      [indicadorAtual('disponibilidade'), 'Disponibilidade', 'percentunit', 1], [indicadorAtual('performance'), 'Performance', 'percentunit', 1],
+      [indicadorAtual('qualidade'), 'Qualidade', 'percentunit', 1], [indicadorAtual('oee'), 'OEE', 'percentunit', 1],
+    ], porMaquina),
+    numeros('${maquina:text}: meta do dia', posicao(0, 8, 12, 5), [
+      [situacaoAtual('hoje'), 'Realizado'], [indicadorAtual('meta_esperado'), 'Esperado agora'],
+      [indicadorAtual('meta_diferenca'), 'Diferença'], [indicadorAtual('meta_dia'), 'Meta'], [indicadorAtual('meta_percentual'), 'Atingido', 'percentunit', 1],
+    ], porMaquina),
+    numeros('${maquina:text}: tempos de hoje', posicao(0, 13, 12, 4), [
+      [indicadorAtual('segundos_funcionando'), 'Funcionando', 'dthms'], [indicadorAtual('segundos_parada'), 'Parada', 'dthms'],
+    ], porMaquina),
+    linhaDoTempo(17),
   ],
 });
 
@@ -214,5 +262,6 @@ const historico = (origem) => montar(origem, {
 
 export const paineis = Object.fromEntries(Object.keys(ORIGENS).flatMap((origem) => [
   [`${origem}-geral.json`, visaoGeral(origem)],
+  [`${origem}-eficiencia.json`, eficiencia(origem)],
   [`${origem}-historico.json`, historico(origem)],
 ]));

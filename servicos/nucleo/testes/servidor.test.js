@@ -3,6 +3,8 @@ import { once } from 'node:events';
 import { request } from 'node:http';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { criarAcesso } from '../src/api/acesso.js';
+import { ErroDeUso } from '../src/erros.js';
 import { criarServidor } from '../src/api/servidor.js';
 
 async function abrir(t) {
@@ -10,9 +12,11 @@ async function abrir(t) {
   const servidor = criarServidor({
     pastaInterface: join(import.meta.dirname, '..', '..', '..', 'interface'),
     chaveInterna: 'chave-de-teste', aoEncerrar: () => { chamadas.encerrar += 1; },
+    acesso: criarAcesso({ senha: 'segredo' }),
+    rotasAdmin: { 'GET /api/configuracao': () => ['reservado'] },
     rotas: {
       'GET /api/maquinas': () => [{ codigo: 'M01' }],
-      'POST /api/simulacao': ({ corpo }) => { if (corpo.ativa !== true) throw new TypeError('ruim'); chamadas.corpo = corpo; },
+      'POST /api/simulacao': ({ corpo }) => { if (corpo.ativa !== true) throw new ErroDeUso('ruim'); chamadas.corpo = corpo; },
     },
   }).listen(0, '127.0.0.1');
   t.after(() => servidor.close());
@@ -24,7 +28,7 @@ async function abrir(t) {
 test('responde rotas, página e erros', async (t) => {
   const { base } = await abrir(t);
   assert.deepEqual(await (await fetch(`${base}/api/maquinas`)).json(), [{ codigo: 'M01' }]);
-  assert.match(await (await fetch(base)).text(), /DEMONSTRAÇÃO/);
+  assert.match(await (await fetch(`${base}/simulador`)).text(), /DEMONSTRAÇÃO/);
   assert.equal((await fetch(`${base}/nada`)).status, 404);
 });
 
@@ -51,4 +55,13 @@ test('comandos exigem JSON válido e origem local', async (t) => {
   const [res] = await once(req, 'response');
   res.resume();
   assert.equal(res.statusCode, 403);
+});
+
+test('configuração só abre com a senha', async (t) => {
+  const { base } = await abrir(t);
+  const entrar = (senha) => fetch(`${base}/api/entrar`, { method: 'POST', body: JSON.stringify({ senha }), headers: { 'content-type': 'application/json' } });
+  assert.equal((await fetch(`${base}/api/configuracao`)).status, 401);
+  assert.equal((await entrar('errada')).status, 400);
+  const cookie = (await entrar('segredo')).headers.get('set-cookie').split(';')[0];
+  assert.deepEqual(await (await fetch(`${base}/api/configuracao`, { headers: { cookie } })).json(), ['reservado']);
 });

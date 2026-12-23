@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { criarAcompanhamento } from '../src/acompanhamento.js';
 import { abrirBanco } from '../src/armazenamento/banco.js';
+import { criarCadastro } from '../src/armazenamento/cadastro.js';
+import { criarOcorrencias } from '../src/armazenamento/ocorrenciasOperador.js';
 import { criarProducao } from '../src/armazenamento/producao.js';
+import { criarSituacoes } from '../src/armazenamento/situacoes.js';
+import { criarIndicadores } from '../src/indicadores.js';
 import { classificarEstado } from '../src/dominio/estado.js';
 
 const AGORA = new Date('2026-01-05T15:00:00Z');
@@ -34,7 +38,10 @@ test('publica os números oficiais, e dados demo só com a simulação ativa', (
   t.after(() => banco.close());
   const producao = criarProducao(banco, () => {});
   let ativa = false;
-  const acompanhamento = criarAcompanhamento({ banco, producao, simulacaoAtiva: () => ativa });
+  const cadastro = criarCadastro(banco);
+  const situacoes = criarSituacoes(banco);
+  const indicadores = criarIndicadores({ banco, cadastro, situacoes, ocorrenciasOperador: criarOcorrencias(banco, cadastro) });
+  const acompanhamento = criarAcompanhamento({ banco, producao, situacoes, indicadores, simulacaoAtiva: () => ativa });
   const enviar = (contador, sequencia) => producao.registrarLeitura('demo', 'M01', {
     fonte: 'sim-m01', inicializacao: 'a', sequencia, contador, funcionando: true, horario: ha(10 - sequencia), recebidaEm: ha(10 - sequencia),
   });
@@ -42,7 +49,7 @@ test('publica os números oficiais, e dados demo só com a simulação ativa', (
   const linhas = () => {
     banco.exec('DELETE FROM fila_influx');
     acompanhamento.publicar(AGORA);
-    return banco.prepare('SELECT origem, linha FROM fila_influx ORDER BY id').all();
+    return banco.prepare("SELECT origem, linha FROM fila_influx WHERE linha LIKE 'situacao%' ORDER BY id").all();
   };
   assert.deepEqual(linhas().map((l) => l.origem), ['real', 'real']);
   ativa = true;

@@ -1,3 +1,5 @@
+import { ErroDeUso } from './erros.js';
+
 const VALIDADE_ESTADO_MS = 5000;
 
 /** Chave geral da simulação e ponte entre a tela e o simulador. */
@@ -20,14 +22,14 @@ export function criarSimulacao({ banco, producao, publicar }) {
     ativa: () => ativa,
     anunciar,
     definir(nova) {
-      if (typeof nova !== 'boolean') throw new TypeError('Informe ativa como verdadeiro ou falso');
+      if (typeof nova !== 'boolean') throw new ErroDeUso('Informe ativa como verdadeiro ou falso');
       if (nova !== ativa) salvar(nova);
       ativa = nova;
       anunciar();
     },
     comandar({ maquina, acao, valor }) {
-      if (!ativa) throw new TypeError('A simulação está desativada');
-      if (typeof maquina !== 'string' || typeof acao !== 'string') throw new TypeError('Informe a máquina e a ação');
+      if (!ativa) throw new ErroDeUso('A simulação está desativada');
+      if (typeof maquina !== 'string' || typeof acao !== 'string') throw new ErroDeUso('Informe a máquina e a ação');
       publicar('im/v1/simulador/comando', { maquina, acao, valor });
     },
     atualizarEstado(novo) { estado = novo; recebidoEm = Date.now(); },

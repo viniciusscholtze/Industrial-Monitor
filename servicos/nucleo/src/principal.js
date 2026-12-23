@@ -1,10 +1,16 @@
 import { join } from 'node:path';
 import { criarAcompanhamento } from './acompanhamento.js';
+import { criarAcesso } from './api/acesso.js';
+import { criarRotas } from './api/rotas.js';
 import { criarServidor } from './api/servidor.js';
 import { abrirBanco } from './armazenamento/banco.js';
+import { criarCadastro } from './armazenamento/cadastro.js';
 import { criarEnvioInflux } from './armazenamento/influx.js';
+import { criarOcorrencias } from './armazenamento/ocorrenciasOperador.js';
 import { criarProducao } from './armazenamento/producao.js';
 import { criarRepositorios } from './armazenamento/repositorios.js';
+import { criarSituacoes } from './armazenamento/situacoes.js';
+import { criarIndicadores } from './indicadores.js';
 import { conectarMqtt } from './mensageria/clienteMqtt.js';
 import { criarReceptor } from './mensageria/receptor.js';
 import { criarSimulacao } from './simulacao.js';
@@ -24,7 +30,11 @@ const influx = criarEnvioInflux({
   repositorios: { real: env('IM_INFLUX_REAL'), demo: env('IM_INFLUX_DEMO') },
 });
 const simulacao = criarSimulacao({ banco, producao, publicar: (...args) => mqtt.publicar(...args) });
-const acompanhamento = criarAcompanhamento({ banco, producao, simulacaoAtiva: simulacao.ativa });
+const cadastro = criarCadastro(banco);
+const situacoes = criarSituacoes(banco);
+const ocorrenciasOperador = criarOcorrencias(banco, cadastro);
+const indicadores = criarIndicadores({ banco, cadastro, situacoes, ocorrenciasOperador });
+const acompanhamento = criarAcompanhamento({ banco, producao, situacoes, indicadores, simulacaoAtiva: simulacao.ativa });
 
 const mqtt = conectarMqtt({
   url: env('IM_MQTT_URL'), usuario: env('IM_MQTT_USUARIO'), senha: env('IM_MQTT_SENHA'),
@@ -43,18 +53,8 @@ const servidor = criarServidor({
     '/painel': `${env('IM_GRAFANA_URL')}/d/im-real-geral?kiosk`,
     '/painel-demo': `${env('IM_GRAFANA_URL')}/d/im-demo-geral?kiosk`,
   },
-  rotas: {
-    'GET /api/saude': () => ({ situacao: 'ok', mqtt: mqtt.conectado() ? 'conectado' : 'desconectado', filaInflux: influx.pendentes() }),
-    'GET /api/maquinas': listarMaquinas,
-    'GET /api/producao': ({ parametros }) => {
-      const origem = parametros.get('origem') ?? 'real';
-      if (!['real', 'demo'].includes(origem)) throw new TypeError('origem deve ser real ou demo');
-      return acompanhamento.situacao(origem);
-    },
-    'GET /api/simulacao': simulacao.situacao,
-    'POST /api/simulacao': ({ corpo }) => simulacao.definir(corpo.ativa),
-    'POST /api/simulacao/comando': ({ corpo }) => simulacao.comandar(corpo),
-  },
+  acesso: criarAcesso({ senha: env('IM_ADMIN_SENHA') }),
+  ...criarRotas({ mqttConectado: mqtt.conectado, influx, listarMaquinas, acompanhamento, simulacao, cadastro, indicadores, ocorrenciasOperador }),
 });
 servidor.listen(Number(env('IM_PORTA')), env('IM_ENDERECO'), () => {
   registrarEvento('info', 'nucleo', 'Iniciado');

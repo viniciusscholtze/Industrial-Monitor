@@ -30,6 +30,7 @@ export function descreverServicos(s) {
       ambiente: {
         IM_BANCO: caminho('dados', 'sqlite', 'industrial-monitor.db'),
         IM_ENDERECO: endereco, IM_PORTA: String(portas.nucleo), IM_CHAVE_INTERNA: s.chaveInterna,
+        IM_ADMIN_SENHA: s.adminSenha,
         IM_MQTT_URL: mqttUrl, IM_MQTT_USUARIO: 'nucleo', IM_MQTT_SENHA: s.mqttNucleo,
         IM_INFLUX_URL: url('influxdb'), IM_INFLUX_ORG: config.influxdb.organizacao, IM_INFLUX_GRAVACAO: s.influxGravacao,
         IM_GRAFANA_URL: url('grafana'),
