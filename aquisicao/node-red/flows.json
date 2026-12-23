@@ -1,0 +1,6 @@
+[
+  { "id": "aba-diagnostico", "type": "tab", "label": "Diagnóstico", "disabled": false, "info": "Responde ao teste de comunicação de scripts/verificar.js." },
+  { "id": "broker-local", "type": "mqtt-broker", "name": "Mosquitto local", "broker": "127.0.0.1", "port": "${IM_MQTT_PORTA}", "clientid": "im-nodered", "autoConnect": true, "usetls": false, "protocolVersion": "4", "keepalive": "30", "cleansession": false },
+  { "id": "ping-entrada", "type": "mqtt in", "z": "aba-diagnostico", "name": "Recebe teste", "topic": "im/v1/diagnostico/ping", "qos": "1", "datatype": "auto-detect", "broker": "broker-local", "x": 160, "y": 100, "wires": [["pong-saida"]] },
+  { "id": "pong-saida", "type": "mqtt out", "z": "aba-diagnostico", "name": "Responde teste", "topic": "im/v1/diagnostico/pong", "qos": "1", "retain": "false", "broker": "broker-local", "x": 400, "y": 100, "wires": [] }
+]

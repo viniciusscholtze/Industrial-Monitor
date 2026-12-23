@@ -1,0 +1,24 @@
+{
+  "name": "industrial-monitor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Monitoramento local de produtividade de máquinas industriais",
+  "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "test": "node --test \"servicos/**/*.test.js\" \"scripts/**/*.test.js\"",
+    "configurar": "node scripts/configurar.js",
+    "iniciar": "node scripts/gerenciar.js iniciar",
+    "parar": "node scripts/gerenciar.js parar",
+    "estado": "node scripts/gerenciar.js estado",
+    "verificar": "node scripts/verificar.js"
+  },
+  "dependencies": {
+    "bcryptjs": "3.0.3",
+    "better-sqlite3": "13.2.0",
+    "mqtt": "5.18.1",
+    "node-red": "5.0.12"
+  }
+}

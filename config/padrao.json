@@ -1,0 +1,15 @@
+{
+  "endereco": "127.0.0.1",
+  "portas": {
+    "mosquitto": 1883,
+    "influxdb": 8086,
+    "nodeRed": 1880,
+    "nucleo": 8080,
+    "grafana": 3000
+  },
+  "mosquitto": { "pasta": "C:\\Program Files\\mosquitto" },
+  "influxdb": {
+    "organizacao": "industrial-monitor",
+    "repositorios": { "real": "producao_real", "demo": "producao_demo", "diagnostico": "diagnostico" }
+  }
+}

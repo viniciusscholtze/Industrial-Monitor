@@ -1,0 +1,9 @@
+node_modules/
+ferramentas/
+dados/
+config/segredos.json
+aquisicao/node-red/flows_cred.json
+aquisicao/node-red/.*
+aquisicao/node-red/lib/
+*.backup
+*.log

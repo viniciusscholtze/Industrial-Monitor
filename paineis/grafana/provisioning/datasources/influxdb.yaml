@@ -1,0 +1,17 @@
+apiVersion: 1
+datasources:
+  - name: Produção real
+    uid: im-real
+    type: influxdb
+    access: proxy
+    url: $IM_INFLUX_URL
+    isDefault: true
+    jsonData: { version: Flux, organization: $IM_INFLUX_ORG, defaultBucket: $IM_INFLUX_REAL }
+    secureJsonData: { token: $IM_INFLUX_LEITURA }
+  - name: Demonstração (simulador)
+    uid: im-demo
+    type: influxdb
+    access: proxy
+    url: $IM_INFLUX_URL
+    jsonData: { version: Flux, organization: $IM_INFLUX_ORG, defaultBucket: $IM_INFLUX_DEMO }
+    secureJsonData: { token: $IM_INFLUX_LEITURA }
