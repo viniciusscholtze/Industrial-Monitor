@@ -4,6 +4,7 @@ import { ocorrencias } from './dominio/turnos.js';
 
 const DIA_MS = 86_400_000;
 const PARADOS = ['desligada', 'ligada_sem_produzir', 'sem_producao'];
+export const inicioDoDia = (data, dias = 0) => new Date(data.getFullYear(), data.getMonth(), data.getDate() + dias);
 
 /** Reúne turnos, metas, produção e paradas para calcular os indicadores de cada máquina. */
 export function criarIndicadores({ banco, cadastro, situacoes, ocorrenciasOperador }) {
@@ -13,21 +14,20 @@ export function criarIndicadores({ banco, cadastro, situacoes, ocorrenciasOperad
     somaProducao.get(id, origem, new Date(inicio).toISOString(), new Date(fim).toISOString()).n;
 
   /**
-   * Turnos iniciados até agora. Cada um usa o cadastro vigente no seu fim (ou agora, se ainda aberto):
-   * mudar metas ou horários não altera turnos encerrados.
+   * Turnos que começam no dia, inclusive os que ainda não começaram. Cada um usa o cadastro vigente no
+   * seu fim (ou agora, se ainda aberto): mudar metas ou horários não altera turnos encerrados.
    */
+  function turnosDoDia(maquinaId, dia, agora) {
+    return cadastro.versoesDeTurnos(maquinaId, dia).flatMap(({ turno, desde, ate }) => ocorrencias([turno], dia, dia).filter((o) => {
+      const referencia = Math.min(agora.getTime(), o.fim);
+      return desde <= referencia && (ate === null || ate > referencia);
+    })).sort((a, b) => a.inicio - b.inicio);
+  }
+
   function turnosIniciados(maquinaId, desde, agora) {
     const lista = [];
-    const hoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
-    for (let dia = new Date(desde.getFullYear(), desde.getMonth(), desde.getDate()); dia <= hoje; dia.setDate(dia.getDate() + 1)) {
-      const candidatos = cadastro.versoesDeTurnos(maquinaId, dia);
-      const validos = candidatos.flatMap(({ turno, desde: de, ate }) => ocorrencias([turno], dia, dia).filter((o) => {
-        const referencia = Math.min(agora.getTime(), o.fim);
-        return de <= referencia && (ate === null || ate > referencia);
-      }));
-      lista.push(...validos.filter((o) => o.inicio <= agora.getTime()));
-    }
-    return lista.sort((a, b) => a.inicio - b.inicio);
+    for (let dia = inicioDoDia(desde); dia <= agora; dia = inicioDoDia(dia, 1)) lista.push(...turnosDoDia(maquinaId, dia, agora));
+    return lista.filter((o) => o.inicio <= agora.getTime());
   }
 
   function janela(maquinaId, origem, o, agora) {
@@ -39,7 +39,35 @@ export function criarIndicadores({ banco, cadastro, situacoes, ocorrenciasOperad
       unidades: produzido(maquinaId, origem, o.inicio, o.fim),
       refugos: ocorrenciasOperador.refugosEntre(maquinaId, origem, o.inicio, o.fim),
       cicloIdeal: cadastro.parametrosEm(maquinaId, new Date(fim)).cicloIdeal,
+      meta: cadastro.parametrosEm(maquinaId, new Date(fim)).metaTurno,
     };
+  }
+
+  /**
+   * Produção, meta, tempos e turnos de um dia. Com nomeTurno, considera só esse turno.
+   * base: intervalos em que uma parada conta (turnos sem as pausas, ou o dia inteiro se não há turnos cadastrados).
+   */
+  function resumirDia(maquinaId, origem, inicio, agora, nomeTurno = null) {
+    const fim = Math.min(inicioDoDia(inicio, 1).getTime(), agora.getTime());
+    const previstos = turnosDoDia(maquinaId, inicio, agora).filter((o) => nomeTurno === null || o.turno.nome === nomeTurno);
+    const janelas = previstos.filter((o) => o.inicio <= agora.getTime()).map((o) => janela(maquinaId, origem, o, agora));
+    const semCadastro = nomeTurno === null && !previstos.length && cadastro.turnosEm(maquinaId, new Date(fim)).length === 0;
+    const base = semCadastro ? [[inicio.getTime(), fim]] : janelas.flatMap((j) => subtrair([j.periodo], j.pausas));
+
+    let tempos;
+    if (semCadastro) {
+      const eventos = situacoes.eventos(maquinaId, origem, inicio.getTime(), fim);
+      const somar = (estados) => Math.round(duracao(cruzar(base, eventos.filter((e) => estados.includes(e.estado)).map((e) => [e.inicio, e.fim]))) / 1000);
+      tempos = { programado: 0, funcionando: somar(['produzindo']), parado: somar(PARADOS), semDados: 0 };
+    } else tempos = calcularIndicadores(janelas).segundos;
+
+    const unidades = nomeTurno === null ? produzido(maquinaId, origem, inicio.getTime(), inicioDoDia(inicio, 1).getTime())
+      : janelas.reduce((soma, j) => soma + j.unidades, 0);
+    let meta = null;
+    if (nomeTurno !== null) meta = janelas.length && janelas.every((j) => j.meta !== null) ? janelas.reduce((soma, j) => soma + j.meta, 0) : null;
+    // A meta diária só vale nos dias com turno previsto ou, sem turnos cadastrados, nos dias com produção.
+    else if (previstos.length || (semCadastro && unidades > 0)) meta = cadastro.parametrosEm(maquinaId, new Date(fim)).metaDia;
+    return { inicio: inicio.getTime(), janelas, base, tempos, unidades, meta };
   }
 
   const comparar = (meta, realizado, esperado = null) => (meta === null ? null : {
@@ -47,20 +75,11 @@ export function criarIndicadores({ banco, cadastro, situacoes, ocorrenciasOperad
   });
 
   function calcular(maquinaId, origem, agora = new Date()) {
-    const inicioDia = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
-    const amanha = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + 1);
+    const inicioDia = inicioDoDia(agora);
     const parametros = cadastro.parametrosEm(maquinaId, agora);
-    const recentes = turnosIniciados(maquinaId, new Date(inicioDia.getTime() - DIA_MS / 2), agora);
-    const janelasHoje = recentes.filter((o) => o.inicio >= inicioDia.getTime()).map((o) => janela(maquinaId, origem, o, agora));
-    const atual = recentes.findLast((o) => o.fim > agora.getTime());
+    const hoje = resumirDia(maquinaId, origem, inicioDia, agora);
+    const atual = turnosIniciados(maquinaId, inicioDoDia(agora, -1), agora).findLast((o) => o.fim > agora.getTime());
     const janelaAtual = atual && janela(maquinaId, origem, atual, agora);
-
-    // Tempos do dia: dentro do horário programado, se houver turnos; senão, do dia inteiro.
-    const eventosHoje = situacoes.eventos(maquinaId, origem, inicioDia.getTime(), agora.getTime());
-    const base = janelasHoje.length ? null : [[inicioDia.getTime(), agora.getTime()]];
-    const dia = calcularIndicadores(janelasHoje);
-    const somar = (estados) => Math.round(duracao(cruzar(base ?? [], eventosHoje.filter((e) => estados.includes(e.estado)).map((e) => [e.inicio, e.fim]))) / 1000);
-    const tempos = base ? { funcionando: somar(['produzindo']), parado: somar(PARADOS) } : { funcionando: dia.segundos.funcionando, parado: dia.segundos.parado };
 
     // O esperado até agora acompanha o tempo programado do dia, já sem as pausas.
     const programadoDoDia = ocorrencias(cadastro.turnosEm(maquinaId, agora), inicioDia, inicioDia)
@@ -68,13 +87,12 @@ export function criarIndicadores({ banco, cadastro, situacoes, ocorrenciasOperad
     const total = duracao(programadoDoDia);
     const decorrido = duracao(cruzar(programadoDoDia, [[inicioDia.getTime(), agora.getTime()]]));
     const fracao = total ? decorrido / total : null;
-    const produzidoHoje = produzido(maquinaId, origem, inicioDia.getTime(), amanha.getTime());
 
     return {
       turno: janelaAtual ? { nome: janelaAtual.nome, inicio: janelaAtual.inicio, fim: janelaAtual.fim, ...calcularIndicadores([janelaAtual]) } : null,
-      dia, tempos,
+      dia: calcularIndicadores(hoje.janelas), tempos: { funcionando: hoje.tempos.funcionando, parado: hoje.tempos.parado },
       metas: {
-        dia: comparar(parametros.metaDia, produzidoHoje, parametros.metaDia !== null && fracao !== null ? Math.round(parametros.metaDia * fracao) : null),
+        dia: comparar(parametros.metaDia, hoje.unidades, parametros.metaDia !== null && fracao !== null ? Math.round(parametros.metaDia * fracao) : null),
         turno: janelaAtual ? comparar(parametros.metaTurno, janelaAtual.unidades) : null,
         hora: comparar(parametros.metaHora, produzido(maquinaId, origem, agora.getTime() - 3_600_000, agora.getTime())),
       },
@@ -83,6 +101,7 @@ export function criarIndicadores({ banco, cadastro, situacoes, ocorrenciasOperad
 
   return {
     calcular,
+    resumirDia,
     /** Turnos dos últimos dias, para o operador escolher onde lançar o refugo. */
     turnosRecentes(maquinaId, origem, dias, agora = new Date()) {
       return turnosIniciados(maquinaId, new Date(agora.getTime() - dias * DIA_MS), agora).reverse().map((o) => ({

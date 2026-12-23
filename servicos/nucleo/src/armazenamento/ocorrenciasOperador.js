@@ -21,6 +21,11 @@ export function criarOcorrencias(banco, cadastro) {
     programadas: banco.prepare(`
       SELECT inicio, COALESCE(fim, confirmada_ate) AS fim FROM paradas
       WHERE maquina_id = ? AND origem = ? AND programada = 1 AND inicio < ? AND COALESCE(fim, confirmada_ate) > ?`),
+    paradasEntre: banco.prepare(`
+      SELECT p.inicio, COALESCE(p.fim, p.confirmada_ate) AS fim, t.nome AS motivo, p.programada, p.observacoes, p.responsavel,
+             m.intervalo_inatividade_segundos AS limite
+      FROM paradas p JOIN maquinas m ON m.id = p.maquina_id LEFT JOIN motivos_parada t ON t.id = p.motivo_id
+      WHERE p.maquina_id = ? AND p.origem = ? AND p.inicio < ? AND COALESCE(p.fim, p.confirmada_ate) > ? ORDER BY p.inicio`),
     inserirRefugo: banco.prepare(`
       INSERT INTO refugos (maquina_id, origem, referencia, quantidade, motivo, responsavel, lancado_em) VALUES (?, ?, ?, ?, ?, ?, ?)`),
     refugos: banco.prepare(`
@@ -42,6 +47,8 @@ export function criarOcorrencias(banco, cadastro) {
     }),
     paradasProgramadas: (maquinaId, origem, inicio, fim) =>
       sql.programadas.all(maquinaId, origem, iso(fim), iso(inicio)).map((p) => [Date.parse(p.inicio), Date.parse(p.fim)]),
+    paradasEntre: (maquinaId, origem, inicio, fim) => sql.paradasEntre.all(maquinaId, origem, iso(fim), iso(inicio))
+      .map((p) => ({ ...p, inicio: Date.parse(p.inicio), fim: Date.parse(p.fim), programada: p.programada === 1 })),
     refugosEntre: (maquinaId, origem, inicio, fim) => sql.somaRefugos.get(maquinaId, origem, iso(inicio), iso(fim)).total,
     refugos: (origem, desde) => sql.refugos.all(origem, desde.toISOString()),
 

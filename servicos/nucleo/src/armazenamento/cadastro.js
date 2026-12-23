@@ -67,6 +67,7 @@ export function criarCadastro(banco) {
   return {
     auditar,
     exigirMaquina,
+    maquinasAtivas: () => sql.maquinas.all().filter((m) => m.ativa === 1),
     turnosEm: lerTurnos,
     /** Todas as versões de turnos que valeram em algum momento depois da data. */
     versoesDeTurnos: (id, desde) => sql.versoesDeTurnos.all(id, desde.toISOString()).map((t) => ({

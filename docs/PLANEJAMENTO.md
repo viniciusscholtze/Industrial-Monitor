@@ -1,6 +1,6 @@
 # Industrial Monitor: planejamento técnico
 
-Versão 1, de 23/12/2026. **Situação: planejamento aprovado; Etapas 1 a 4 concluídas; Etapa 4 aguardando validação.**
+Versão 1, de 23/12/2026. **Situação: planejamento aprovado; Etapas 1 a 5 concluídas; Etapa 5 aguardando validação.**
 
 ## 1. Viabilidade
 

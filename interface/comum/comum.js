@@ -39,7 +39,7 @@ function duracaoTexto(segundos) {
 }
 
 (function montarMenu() {
-  const itens = [['/', 'Início'], ['/painel', 'Painel'], ['/operador', 'Operador'], ['/configuracao', 'Configuração'], ['/simulador', 'Simulador']];
+  const itens = [['/', 'Início'], ['/painel', 'Painel'], ['/operador', 'Operador'], ['/relatorios', 'Relatórios'], ['/configuracao', 'Configuração'], ['/simulador', 'Simulador']];
   document.body.prepend(criar('nav', { ariaLabel: 'Menu principal' }, criar('strong', {}, 'Industrial Monitor'),
     ...itens.map(([href, texto]) => {
       const link = criar('a', { href }, texto);

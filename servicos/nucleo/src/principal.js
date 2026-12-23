@@ -13,6 +13,7 @@ import { criarSituacoes } from './armazenamento/situacoes.js';
 import { criarIndicadores } from './indicadores.js';
 import { conectarMqtt } from './mensageria/clienteMqtt.js';
 import { criarReceptor } from './mensageria/receptor.js';
+import { criarRelatorios } from './relatorios/relatorio.js';
 import { criarSimulacao } from './simulacao.js';
 
 const UMA_HORA_MS = 3_600_000;
@@ -54,7 +55,10 @@ const servidor = criarServidor({
     '/painel-demo': `${env('IM_GRAFANA_URL')}/d/im-demo-geral?kiosk`,
   },
   acesso: criarAcesso({ senha: env('IM_ADMIN_SENHA') }),
-  ...criarRotas({ mqttConectado: mqtt.conectado, influx, listarMaquinas, acompanhamento, simulacao, cadastro, indicadores, ocorrenciasOperador }),
+  ...criarRotas({ mqttConectado: mqtt.conectado, influx, listarMaquinas, acompanhamento, simulacao, cadastro, indicadores, ocorrenciasOperador,
+    gerarRelatorio: criarRelatorios({ cadastro, indicadores, ocorrenciasOperador }),
+    enderecoLocal: `http://${env('IM_ENDERECO')}:${env('IM_PORTA')}`,
+  }),
 });
 servidor.listen(Number(env('IM_PORTA')), env('IM_ENDERECO'), () => {
   registrarEvento('info', 'nucleo', 'Iniciado');

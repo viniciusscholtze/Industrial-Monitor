@@ -3,12 +3,18 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { ErroDeUso } from '../erros.js';
 
+/** Resposta de uma rota que devolve um arquivo para baixar. */
+export class Arquivo {
+  constructor(nome, tipo, conteudo) { Object.assign(this, { nome, tipo, conteudo }); }
+}
+
 const HTML = 'text/html; charset=utf-8';
 const ARQUIVOS = {
   '/': ['inicio/index.html', HTML],
   '/simulador': ['simulador/index.html', HTML],
   '/operador': ['operador/index.html', HTML],
   '/configuracao': ['configuracao/index.html', HTML],
+  '/relatorios': ['relatorios/index.html', HTML],
   '/comum/estilo.css': ['comum/estilo.css', 'text/css; charset=utf-8'],
   '/comum/comum.js': ['comum/comum.js', 'text/javascript; charset=utf-8'],
 };
@@ -53,7 +59,11 @@ export function criarServidor({ rotas, rotasAdmin = {}, atalhos = {}, acesso, pa
       if (admin && !acesso.autorizado(req)) throw new ErroHttp(401, 'Entre com a senha de administrador');
       if (!admin && !Object.hasOwn(rotas, chave)) throw new ErroHttp(404, 'Endereço não encontrado');
       const rota = admin ? rotasAdmin[chave] : rotas[chave];
-      return responder(200, rota({ corpo, parametros: searchParams }) ?? { situacao: 'ok' });
+      const resultado = await rota({ corpo, parametros: searchParams });
+      if (resultado instanceof Arquivo) {
+        return responder(200, resultado.conteudo, resultado.tipo, { 'content-disposition': `attachment; filename="${resultado.nome}"` });
+      }
+      return responder(200, resultado ?? { situacao: 'ok' });
     } catch (erro) {
       if (erro instanceof ErroHttp) return responder(erro.codigo, { erro: erro.message });
       if (erro instanceof ErroDeUso) return responder(400, { erro: erro.message });
@@ -67,6 +77,7 @@ export function criarServidor({ rotas, rotasAdmin = {}, atalhos = {}, acesso, pa
 function conferirOrigem(req) {
   const nome = (req.headers.host ?? '').replace(/:\d+$/, '');
   if (!ENDERECOS_LOCAIS.has(nome)) throw new ErroHttp(403, 'Acesso negado');
+  if (req.headers['sec-fetch-site'] === 'cross-site' && req.headers['sec-fetch-mode'] !== 'navigate') throw new ErroHttp(403, 'Acesso negado');
   if (req.headers.origin && req.headers.origin !== `http://${req.headers.host}`) throw new ErroHttp(403, 'Acesso negado');
 }
 

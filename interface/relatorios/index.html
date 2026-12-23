@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Industrial Monitor: relatórios</title>
+<link rel="stylesheet" href="/comum/estilo.css">
+<style>
+  header, main, #aviso { max-width: 1500px; }
+  .resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 12px; margin: 16px 0; }
+  .resumo div { border: 1px solid #e3e8ed; border-radius: 8px; padding: 10px 12px; }
+  .resumo span { display: block; color: #52606d; font-size: 14px; } .resumo strong { font-size: 24px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 7px 8px; font-size: 14px; } th { vertical-align: bottom; } td { white-space: nowrap; } td.texto { white-space: normal; min-width: 180px; }
+  tr.total td { font-weight: 700; border-top: 2px solid #17212b; }
+  svg { display: block; width: 100%; height: auto; } svg text { fill: #52606d; font-size: 12px; }
+  svg rect { fill: #257de0; } svg g:hover rect { fill: #12507b; }
+  .motivo { display: grid; grid-template-columns: minmax(150px, 260px) 1fr auto; gap: 12px; align-items: center; margin: 8px 0; font-size: 14px; }
+  .trilho { height: 16px; } .barra { background: #257de0; height: 100%; border-radius: 0 4px 4px 0; min-width: 2px; }
+  @page { size: A4 landscape; margin: 10mm; }
+  @media print {
+    body { background: #fff; print-color-adjust: exact; } nav, #filtros, #aviso, .sem-impressao { display: none !important; }
+    header, main { max-width: none; padding: 0; } .card { border: 0; padding: 0; } .faixa { position: static; }
+    .rolagem { overflow: visible; } section.card + section.card { break-before: page; }
+    th, td { font-size: 10px; padding: 3px 4px; } td.texto { min-width: 120px; } tr, .motivo, svg { break-inside: avoid; } thead { display: table-header-group; }
+    svg { max-height: 45mm; } h1 { font-size: 18px; } h2 { font-size: 15px; } h3 { font-size: 13px; margin: 8px 0 4px; break-after: avoid; } .faixa { padding: 4px; font-size: 13px; }
+    .resumo { grid-template-columns: repeat(8, 1fr); gap: 6px; margin: 8px 0; } .resumo div { padding: 5px 7px; } .resumo span { font-size: 10px; } .resumo strong { font-size: 14px; }
+    .motivo { margin: 2px 0; font-size: 10px; } .trilho { height: 9px; }
+  }
+</style>
+</head>
+<body>
+<div class="faixa" id="faixa" hidden>DADOS DE DEMONSTRAÇÃO: esta produção é simulada, não vem das máquinas</div>
+<header><div><h1>Relatório de produção</h1><div id="descricao" class="nota"></div></div><a id="trocar" class="sem-impressao"></a></header>
+<div id="aviso" role="status"></div>
+<main>
+  <form id="filtros" class="card">
+    <div class="linha" style="margin-top:0">
+      <label>Período<select name="atalho">
+        <option value="hoje">Hoje</option><option value="ontem">Ontem</option><option value="semana">Esta semana</option><option value="semana-passada">Semana passada</option>
+        <option value="mes">Este mês</option><option value="mes-passado">Mês passado</option><option value="">Personalizado</option></select></label>
+      <label>De<input type="date" name="de" required></label>
+      <label>Até<input type="date" name="ate" required></label>
+      <label>Máquina<select name="maquina"><option value="">Todas</option></select></label>
+      <label>Agrupar por<select name="agrupar"><option value="turno">Turno</option><option value="dia">Dia</option><option value="semana">Semana</option><option value="mes">Mês</option></select></label>
+      <label>Turno<input name="turno" placeholder="Todos" maxlength="60" size="12"></label>
+      <button class="principal">Gerar relatório</button>
+    </div>
+    <details><summary class="nota">Mostrar só linhas dentro de um limite</summary>
+      <div class="linha"><label>Coluna<select name="coluna"><option value="">Nenhuma</option></select></label>
+        <label>Mínimo<input type="number" step="any" name="minimo"></label><label>Máximo<input type="number" step="any" name="maximo"></label>
+        <span class="nota">Percentuais em %, tempos em minutos.</span></div>
+    </details>
+    <div class="linha" id="exportar">
+      <button type="button" data-formato="xlsx">Excel</button><button type="button" data-formato="pdf">PDF</button>
+      <button type="button" data-formato="csv">CSV da produção</button><button type="button" data-formato="csv-paradas">CSV das paradas</button>
+      <button type="button" id="imprimir">Imprimir</button>
+    </div>
+  </form>
+  <div id="relatorio"></div>
+</main>
+<script src="/comum/comum.js"></script>
+<script>
+const filtros = $('#filtros');
+const inicial = new URLSearchParams(location.search);
+const origem = inicial.get('origem') === 'demo' ? 'demo' : 'real';
+$('#faixa').hidden = origem !== 'demo';
+$('#trocar').href = origem === 'demo' ? '/relatorios' : '/relatorios?origem=demo';
+$('#trocar').textContent = origem === 'demo' ? 'Ver máquinas reais' : 'Ver demonstração';
+
+const percentual = new Intl.NumberFormat('pt-BR', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const horas = (s) => { const m = Math.round(s / 60); return `${numero.format(Math.floor(m / 60))}:${String(m % 60).padStart(2, '0')}`; };
+const FORMATO = { numero: (v) => numero.format(v), percentual: (v) => percentual.format(v), duracao: horas, texto: (v) => v };
+const formatar = (valor, tipo) => (valor === null ? '–' : FORMATO[tipo](valor));
+const paraCampo = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+function aplicarAtalho() {
+  const hoje = new Date();
+  const [ano, mes, dia] = [hoje.getFullYear(), hoje.getMonth(), hoje.getDate()];
+  const segunda = dia - ((hoje.getDay() + 6) % 7);
+  const d = (a, m, x) => new Date(a, m, x);
+  const [de, ate, agrupar] = {
+    hoje: [hoje, hoje, 'turno'], ontem: [d(ano, mes, dia - 1), d(ano, mes, dia - 1), 'turno'],
+    semana: [d(ano, mes, segunda), hoje, 'dia'], 'semana-passada': [d(ano, mes, segunda - 7), d(ano, mes, segunda - 1), 'dia'],
+    mes: [d(ano, mes, 1), hoje, 'dia'], 'mes-passado': [d(ano, mes - 1, 1), d(ano, mes, 0), 'dia'],
+  }[filtros.atalho.value] ?? [];
+  if (!de) return;
+  filtros.de.value = paraCampo(de); filtros.ate.value = paraCampo(ate); filtros.agrupar.value = agrupar;
+}
+
+function consulta(extras = {}) {
+  const dados = new URLSearchParams({ origem, ...extras });
+  for (const nome of ['de', 'ate', 'maquina', 'agrupar', 'turno', 'coluna', 'minimo', 'maximo']) if (filtros[nome].value) dados.set(nome, filtros[nome].value);
+  return dados;
+}
+
+function svg(etiqueta, atributos, ...filhos) {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', etiqueta);
+  for (const [k, v] of Object.entries(atributos)) e.setAttribute(k, v);
+  e.append(...filhos);
+  return e;
+}
+
+/** Barras de produção por período. Cada máquina tem o próprio gráfico, na própria unidade. */
+function grafico(m) {
+  const [largura, altura, esquerda, base] = [1200, 240, 70, 28];
+  const maximo = Math.max(...m.linhas.map((l) => l.unidades));
+  if (!maximo) return criar('p', { className: 'nota' }, 'Sem produção registrada no período.');
+  const bruto = maximo / 4;
+  const potencia = 10 ** Math.floor(Math.log10(bruto));
+  const passo = Math.max(1, [1, 2, 2.5, 5, 10].map((f) => f * potencia).find((p) => p >= bruto));
+  const topo = Math.ceil(maximo / passo) * passo;
+  const y = (v) => 12 + (altura - base - 12) * (1 - v / topo);
+  const espaco = (largura - esquerda) / m.linhas.length;
+  const barra = Math.min(40, Math.max(1, espaco - 2));
+  const desenho = svg('svg', { viewBox: `0 0 ${largura} ${altura}`, role: 'img', 'aria-label': `Produção de ${m.unidade} por período` });
+  for (let v = 0; v <= topo + passo / 2; v += passo) {
+    desenho.append(svg('line', { x1: esquerda, x2: largura, y1: y(v), y2: y(v), stroke: '#e3e8ed' }), svg('text', { x: esquerda - 8, y: y(v) + 4, 'text-anchor': 'end' }, numero.format(v)));
+  }
+  const cada = Math.ceil(m.linhas.length / 14);
+  m.linhas.forEach((l, i) => {
+    const centro = esquerda + espaco * (i + 0.5);
+    const h = y(0) - y(l.unidades);
+    const r = Math.min(4, h, barra / 2);
+    desenho.append(svg('g', {}, svg('title', {}, `${l.periodo}: ${numero.format(l.unidades)} ${m.unidade}`),
+      svg('rect', { x: centro - espaco / 2, y: 12, width: espaco, height: y(0) - 12, style: 'fill:transparent' }),
+      svg('path', { d: `M${centro - barra / 2},${y(0)} v${-(h - r)} q0,${-r} ${r},${-r} h${barra - 2 * r} q${r},0 ${r},${r} v${h - r} z`, fill: '#257de0' })));
+    if (i % cada === 0) desenho.append(svg('text', { x: centro, y: altura - 8, 'text-anchor': 'middle' }, l.periodo.replace(/\/\d{4}/g, '').replace(/ de \d{4}$/, '')));
+  });
+  return desenho;
+}
+
+function tabela(m, colunas) {
+  const linha = (l, classe = '') => criar('tr', { className: classe }, ...colunas.map((c) => criar('td', { className: c.tipo === 'texto' ? (c.id === 'observacao' ? 'texto' : '') : 'n' }, formatar(l[c.id], c.tipo))));
+  return criar('div', { className: 'rolagem' }, criar('table', {},
+    criar('thead', {}, criar('tr', {}, ...colunas.map((c) => criar('th', { className: c.tipo === 'texto' ? '' : 'n' }, c.titulo)))),
+    criar('tbody', {}, ...m.linhas.map((l) => linha(l)), linha(m.total, 'total'))));
+}
+
+function mostrarMotivos(m) {
+  if (!m.motivos.length) return [criar('p', { className: 'nota' }, 'Nenhuma parada no horário de trabalho.')];
+  const maior = m.motivos[0].segundos;
+  return m.motivos.map((x) => criar('div', { className: 'motivo' }, criar('span', {}, x.motivo + (x.programada ? ' (programada)' : '')),
+    criar('div', { className: 'trilho' }, criar('div', { className: 'barra', style: `width:${(100 * x.segundos) / maior}%` })),
+    criar('span', {}, `${horas(x.segundos)} h em ${numero.format(x.quantidade)} ${x.quantidade === 1 ? 'parada' : 'paradas'}`)));
+}
+
+function mostrarMaquina(m, colunas) {
+  const t = m.total;
+  const quadro = (rotulo, valor, tipo) => criar('div', {}, criar('span', {}, rotulo), criar('strong', {}, formatar(valor, tipo)));
+  return criar('section', { className: 'card' }, criar('h2', {}, `${m.codigo} · ${m.nome}${origem === 'demo' ? ' (DEMONSTRAÇÃO)' : ''}`),
+    criar('div', { className: 'resumo' }, quadro(`Produção (${m.unidade})`, t.unidades, 'numero'), quadro('Meta atingida', t.metaPercentual, 'percentual'), quadro('OEE', t.oee, 'percentual'),
+      quadro('Disponibilidade', t.disponibilidade, 'percentual'), quadro('Performance', t.performance, 'percentual'), quadro('Qualidade', t.qualidade, 'percentual'),
+      quadro('Funcionando (h)', t.funcionando, 'duracao'), quadro('Parada (h)', t.parado, 'duracao')),
+    criar('h3', {}, `Produção em ${m.unidade}`), m.linhas.length ? grafico(m) : criar('p', { className: 'nota' }, 'Nenhuma linha para mostrar.'),
+    criar('h3', {}, 'Detalhes'), m.linhas.length < m.linhasSemFiltro ? criar('p', { className: 'nota' }, `Mostrando ${m.linhas.length} de ${m.linhasSemFiltro} linhas. O total considera todas.`) : null,
+    tabela(m, colunas), criar('h3', {}, 'Tempo parado por motivo'), ...mostrarMotivos(m));
+}
+
+async function gerar() {
+  const r = await chamar(`/api/relatorio?${consulta()}`);
+  $('#descricao').textContent = `${r.de} a ${r.ate}${r.turno ? ` · turno ${r.turno}` : ''} · gerado em ${new Date(r.geradoEm).toLocaleString('pt-BR')}`;
+  if (filtros.coluna.options.length === 1) filtros.coluna.append(...r.colunas.filter((c) => c.tipo !== 'texto').map((c) => criar('option', { value: c.id }, c.titulo)));
+  $('#relatorio').replaceChildren(...r.maquinas.map((m) => mostrarMaquina(m, r.colunas)));
+  history.replaceState(null, '', `?${consulta()}`);
+}
+
+filtros.atalho.addEventListener('change', () => { aplicarAtalho(); tentar(gerar); });
+for (const nome of ['de', 'ate']) filtros[nome].addEventListener('change', () => { filtros.atalho.value = ''; });
+filtros.addEventListener('submit', (e) => { e.preventDefault(); tentar(async () => { await gerar(); avisar(''); }); });
+$('#imprimir').addEventListener('click', () => print());
+$('#exportar').addEventListener('click', (e) => {
+  const { formato } = e.target.dataset;
+  if (!formato) return;
+  e.target.disabled = true;
+  avisar(formato === 'pdf' ? 'Gerando o PDF. Pode levar alguns segundos…' : 'Gerando o arquivo…', true);
+  tentar(async () => {
+    const r = await fetch(`/api/relatorio/arquivo?${consulta({ formato })}`);
+    if (!r.ok) throw new Error((await r.json()).erro);
+    const endereco = URL.createObjectURL(await r.blob());
+    criar('a', { href: endereco, download: r.headers.get('content-disposition').match(/"(.+)"/)[1] }).click();
+    setTimeout(() => URL.revokeObjectURL(endereco), 60_000);
+  }, 'Arquivo gerado. Confira os downloads do navegador.').finally(() => { e.target.disabled = false; });
+});
+
+tentar(async () => {
+  const maquinas = await chamar('/api/maquinas');
+  filtros.maquina.append(...maquinas.map((m) => criar('option', { value: m.codigo }, `${m.codigo} · ${m.nome}`)));
+  aplicarAtalho();
+  if (inicial.get('de')) {
+    filtros.atalho.value = '';
+    const { colunas } = await chamar(`/api/relatorio?${new URLSearchParams({ origem, de: inicial.get('de'), ate: inicial.get('de') })}`);
+    filtros.coluna.append(...colunas.filter((c) => c.tipo !== 'texto').map((c) => criar('option', { value: c.id }, c.titulo)));
+    for (const [nome, valor] of inicial) if (nome !== 'origem' && filtros[nome]) filtros[nome].value = valor;
+  }
+  await gerar();
+});
+</script>
+</body>
+</html>

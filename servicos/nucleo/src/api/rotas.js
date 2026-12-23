@@ -1,10 +1,13 @@
 import { ErroDeUso } from '../erros.js';
+import { paraCsv, paraExcel, paraPdf } from '../relatorios/exportacao.js';
+import { lerFiltros } from '../relatorios/relatorio.js';
+import { Arquivo } from './servidor.js';
 
 const DIA_MS = 86_400_000;
 const DIAS_VISIVEIS = 7;
 
 /** Liga os endereços da API às operações do sistema. */
-export function criarRotas({ mqttConectado, influx, listarMaquinas, acompanhamento, simulacao, cadastro, indicadores, ocorrenciasOperador }) {
+export function criarRotas({ mqttConectado, influx, listarMaquinas, acompanhamento, simulacao, cadastro, indicadores, ocorrenciasOperador, gerarRelatorio, enderecoLocal }) {
   const origemDe = (valor) => {
     const origem = valor ?? 'real';
     if (!['real', 'demo'].includes(origem)) throw new ErroDeUso('origem deve ser real ou demo');
@@ -13,8 +16,26 @@ export function criarRotas({ mqttConectado, influx, listarMaquinas, acompanhamen
   const desde = () => new Date(Date.now() - DIAS_VISIVEIS * DIA_MS);
   const turnosDa = (codigo, origem) => indicadores.turnosRecentes(cadastro.exigirMaquina(codigo).id, origem, DIAS_VISIVEIS);
 
+  async function exportarRelatorio({ parametros }) {
+    const filtros = lerFiltros(parametros);
+    const nome = `${filtros.origem === 'demo' ? 'demonstracao' : 'relatorio'}_${parametros.get('de')}_a_${parametros.get('ate')}`;
+    switch (parametros.get('formato')) {
+      case 'csv': return new Arquivo(`${nome}_producao.csv`, 'text/csv; charset=utf-8', paraCsv(gerarRelatorio(filtros)));
+      case 'csv-paradas': return new Arquivo(`${nome}_paradas.csv`, 'text/csv; charset=utf-8', paraCsv(gerarRelatorio(filtros), 'paradas'));
+      case 'xlsx': return new Arquivo(`${nome}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', await paraExcel(gerarRelatorio(filtros)));
+      case 'pdf': {
+        const consulta = new URLSearchParams(parametros);
+        consulta.delete('formato');
+        return new Arquivo(`${nome}.pdf`, 'application/pdf', await paraPdf(`${enderecoLocal}/relatorios?${consulta}`));
+      }
+      default: throw new ErroDeUso('Formato inválido');
+    }
+  }
+
   return {
     rotas: {
+      'GET /api/relatorio': ({ parametros }) => gerarRelatorio(lerFiltros(parametros)),
+      'GET /api/relatorio/arquivo': exportarRelatorio,
       'GET /api/saude': () => ({ situacao: 'ok', mqtt: mqttConectado() ? 'conectado' : 'desconectado', filaInflux: influx.pendentes() }),
       'GET /api/maquinas': listarMaquinas,
       'GET /api/producao': ({ parametros }) => acompanhamento.painel(origemDe(parametros.get('origem'))),
