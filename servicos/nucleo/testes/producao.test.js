@@ -85,10 +85,10 @@ test('fila do InfluxDB só é esvaziada após confirmação', async (t) => {
     buscar: async (endereco, { body }) => { corpos.push([endereco, body]); return new Response(null, { status }); },
   });
   await assert.rejects(envio.enviarPendentes());
-  assert.equal(envio.pendentes(), 2);
+  assert.equal(envio.pendentes(), 3);
   status = 204;
   await envio.enviarPendentes();
   assert.equal(envio.pendentes(), 0);
   assert.match(corpos.at(-1)[0], /bucket=d&/);
-  assert.match(corpos.at(-1)[1], /producao,maquina=M01,unidade=saco incremento=5i,acumulado=5i,funcionando=1i \d{13}$/);
+  assert.match(corpos.at(-1)[1], /^producao,maquina=M01,unidade=saco incremento=5i,acumulado=5i,funcionando=1i \d{13}$/m);
 });

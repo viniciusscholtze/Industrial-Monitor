@@ -11,7 +11,7 @@ class ErroHttp extends Error {
 }
 
 /** API local do núcleo e páginas da tela. */
-export function criarServidor({ rotas, pastaInterface, chaveInterna, aoEncerrar }) {
+export function criarServidor({ rotas, atalhos = {}, pastaInterface, chaveInterna, aoEncerrar }) {
   return createServer(async (req, res) => {
     const responder = (codigo, corpo, tipo = 'application/json; charset=utf-8') => {
       res.writeHead(codigo, {
@@ -30,6 +30,10 @@ export function criarServidor({ rotas, pastaInterface, chaveInterna, aoEncerrar 
       }
       if (req.method === 'GET' && Object.hasOwn(PAGINAS, pathname)) {
         return responder(200, await readFile(join(pastaInterface, PAGINAS[pathname])), 'text/html; charset=utf-8');
+      }
+      if (req.method === 'GET' && Object.hasOwn(atalhos, pathname)) {
+        res.writeHead(302, { location: atalhos[pathname] });
+        return void res.end();
       }
       if (!Object.hasOwn(rotas, chave)) throw new ErroHttp(404, 'Endereço não encontrado');
       const corpo = req.method === 'POST' ? await lerJson(req) : null;

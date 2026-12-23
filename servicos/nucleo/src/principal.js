@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { criarAcompanhamento } from './acompanhamento.js';
 import { criarServidor } from './api/servidor.js';
 import { abrirBanco } from './armazenamento/banco.js';
 import { criarEnvioInflux } from './armazenamento/influx.js';
@@ -9,6 +10,7 @@ import { criarReceptor } from './mensageria/receptor.js';
 import { criarSimulacao } from './simulacao.js';
 
 const UMA_HORA_MS = 3_600_000;
+const INTERVALO_ACOMPANHAMENTO_MS = 2000;
 const env = (nome) => {
   if (!process.env[nome]) throw new Error(`Configuração ausente: ${nome}. Inicie pelo Iniciar.cmd.`);
   return process.env[nome];
@@ -22,6 +24,7 @@ const influx = criarEnvioInflux({
   repositorios: { real: env('IM_INFLUX_REAL'), demo: env('IM_INFLUX_DEMO') },
 });
 const simulacao = criarSimulacao({ banco, producao, publicar: (...args) => mqtt.publicar(...args) });
+const acompanhamento = criarAcompanhamento({ banco, producao, simulacaoAtiva: simulacao.ativa });
 
 const mqtt = conectarMqtt({
   url: env('IM_MQTT_URL'), usuario: env('IM_MQTT_USUARIO'), senha: env('IM_MQTT_SENHA'),
@@ -36,13 +39,17 @@ const mqtt = conectarMqtt({
 const servidor = criarServidor({
   pastaInterface: join(import.meta.dirname, '..', '..', '..', 'interface'),
   chaveInterna: env('IM_CHAVE_INTERNA'), aoEncerrar: encerrar,
+  atalhos: {
+    '/painel': `${env('IM_GRAFANA_URL')}/d/im-real-geral?kiosk`,
+    '/painel-demo': `${env('IM_GRAFANA_URL')}/d/im-demo-geral?kiosk`,
+  },
   rotas: {
     'GET /api/saude': () => ({ situacao: 'ok', mqtt: mqtt.conectado() ? 'conectado' : 'desconectado', filaInflux: influx.pendentes() }),
     'GET /api/maquinas': listarMaquinas,
     'GET /api/producao': ({ parametros }) => {
       const origem = parametros.get('origem') ?? 'real';
       if (!['real', 'demo'].includes(origem)) throw new TypeError('origem deve ser real ou demo');
-      return producao.resumo(origem);
+      return acompanhamento.situacao(origem);
     },
     'GET /api/simulacao': simulacao.situacao,
     'POST /api/simulacao': ({ corpo }) => simulacao.definir(corpo.ativa),
@@ -54,6 +61,9 @@ servidor.listen(Number(env('IM_PORTA')), env('IM_ENDERECO'), () => {
   console.log(`Núcleo em http://${env('IM_ENDERECO')}:${env('IM_PORTA')}`);
 });
 influx.iniciar();
+setInterval(() => {
+  try { acompanhamento.publicar(); } catch (erro) { console.error(erro); }
+}, INTERVALO_ACOMPANHAMENTO_MS).unref();
 producao.limparLeiturasAntigas();
 setInterval(() => producao.limparLeiturasAntigas(), UMA_HORA_MS).unref();
 

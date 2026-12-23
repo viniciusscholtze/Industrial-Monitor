@@ -1,0 +1,353 @@
+{
+  "uid": "im-demo-historico",
+  "title": "DEMONSTRAÇÃO: Histórico de produção",
+  "tags": [
+    "industrial-monitor",
+    "demonstracao"
+  ],
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": false,
+  "graphTooltip": 0,
+  "timezone": "America/Sao_Paulo",
+  "weekStart": "monday",
+  "time": {
+    "from": "now-7d/d",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "timepicker": {
+    "refresh_intervals": [
+      "5s",
+      "30s",
+      "1m",
+      "5m"
+    ]
+  },
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "Painéis",
+      "tags": [
+        "demonstracao"
+      ],
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "targetBlank": false
+    }
+  ],
+  "annotations": {
+    "list": []
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "maquina",
+        "label": "Máquina",
+        "type": "query",
+        "datasource": {
+          "type": "influxdb",
+          "uid": "im-demo"
+        },
+        "query": {
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: -10y)\n  |> filter(fn: (r) => r._measurement == \"situacao\" and r._field == \"nome\")\n  |> last()\n  |> group()\n  |> map(fn: (r) => ({_value: r.maquina + \"|\" + r.maquina + \" · \" + r._value}))",
+          "refId": "maquinas"
+        },
+        "definition": "Máquinas",
+        "regex": "/^(?<value>[^|]+)\\|(?<text>.+)$/",
+        "refresh": 1,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": []
+      },
+      {
+        "name": "janela",
+        "label": "Agrupar por",
+        "type": "custom",
+        "query": "Hora : 1h,Dia : 1d,Semana : 1w,Mês : 1mo",
+        "options": [
+          {
+            "text": "Hora",
+            "value": "1h",
+            "selected": false
+          },
+          {
+            "text": "Dia",
+            "value": "1d",
+            "selected": true
+          },
+          {
+            "text": "Semana",
+            "value": "1w",
+            "selected": false
+          },
+          {
+            "text": "Mês",
+            "value": "1mo",
+            "selected": false
+          }
+        ],
+        "current": {
+          "text": "Dia",
+          "value": "1d",
+          "selected": true
+        },
+        "multi": false,
+        "includeAll": false
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "im-demo"
+      },
+      "targets": [],
+      "type": "text",
+      "title": "",
+      "transparent": true,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 2
+      },
+      "options": {
+        "mode": "html",
+        "content": "<div style=\"background:#f5b400;color:#2a1f00;text-align:center;font-weight:700;font-size:18px;padding:10px\">DADOS DE DEMONSTRAÇÃO: esta produção é simulada, não vem das máquinas</div>"
+      }
+    },
+    {
+      "id": 2,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "im-demo"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "im-demo"
+          },
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"producao_minuto\" and r._field == \"unidades\")\n  |> filter(fn: (r) => r.maquina == \"${maquina}\")\n  |> group(columns: [\"unidade\"])\n  |> sum()"
+        }
+      ],
+      "type": "stat",
+      "title": "${maquina:text}: total no período",
+      "gridPos": {
+        "x": 0,
+        "y": 2,
+        "w": 12,
+        "h": 4
+      },
+      "repeat": "maquina",
+      "repeatDirection": "h",
+      "maxPerRow": 2,
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__field.labels.unidade}",
+          "decimals": 0,
+          "unit": "locale",
+          "noValue": "Sem produção registrada no período",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": false
+      }
+    },
+    {
+      "id": 3,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "im-demo"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "im-demo"
+          },
+          "query": "import \"timezone\"\noption location = timezone.fixed(offset: -3h)\nfrom(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"producao_minuto\" and r._field == \"unidades\")\n  |> filter(fn: (r) => r.maquina == \"${maquina}\")\n  |> group()\n  |> aggregateWindow(every: ${janela}, offset: if \"${janela}\" == \"1w\" then 4d else 0d, fn: sum, createEmpty: true, timeSrc: \"_start\")\n  |> fill(value: 0)\n  |> keep(columns: [\"_time\", \"_value\"])"
+        }
+      ],
+      "type": "timeseries",
+      "title": "${maquina:text}: produção por período",
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "Unidades",
+          "decimals": 0,
+          "unit": "locale",
+          "min": 0,
+          "noValue": "Sem produção registrada no período",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#257de0"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "barAlignment": 1,
+            "barWidthFactor": 0.8,
+            "fillOpacity": 100,
+            "lineWidth": 0,
+            "showPoints": "never",
+            "axisSoftMin": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": false,
+          "displayMode": "hidden",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "repeat": "maquina",
+      "repeatDirection": "h",
+      "maxPerRow": 2
+    },
+    {
+      "id": 4,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "im-demo"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "im-demo"
+          },
+          "query": "import \"timezone\"\noption location = timezone.fixed(offset: -3h)\nfrom(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"producao_minuto\")\n  |> filter(fn: (r) => r.maquina == \"${maquina}\")\n  |> group(columns: [\"_field\"])\n  |> aggregateWindow(every: ${janela}, offset: if \"${janela}\" == \"1w\" then 4d else 0d, fn: sum, createEmpty: false, timeSrc: \"_start\")\n  |> group()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> keep(columns: [\"_time\", \"unidades\", \"recuperadas\"])\n  |> sort(columns: [\"_time\"], desc: true)"
+        }
+      ],
+      "type": "table",
+      "title": "${maquina:text}: tabela",
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 12,
+        "h": 11
+      },
+      "repeat": "maquina",
+      "repeatDirection": "h",
+      "maxPerRow": 2,
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "unit": "locale",
+          "custom": {
+            "align": "right"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_time"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Início do período"
+              },
+              {
+                "id": "unit",
+                "value": "time:DD/MM/YYYY HH:mm"
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "unidades"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Unidades"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "recuperadas"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Das quais recuperadas"
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "_time": 0,
+              "unidades": 1,
+              "recuperadas": 2
+            },
+            "excludeByName": {},
+            "renameByName": {}
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Industrial Monitor: planejamento técnico
 
-Versão 1, de 23/12/2026. **Situação: planejamento aprovado; Etapas 1 e 2 concluídas; Etapa 2 aguardando validação.**
+Versão 1, de 23/12/2026. **Situação: planejamento aprovado; Etapas 1 a 3 concluídas; Etapa 3 aguardando validação.**
 
 ## 1. Viabilidade
 
@@ -143,7 +143,8 @@ Na instalação definitiva, o sistema ficará em `C:\IndustrialMonitor`, fora da
 | Medição | Etiquetas | Campos |
 |---|---|---|
 | `producao` | máquina, unidade | incremento, acumulado, unidades por minuto |
-| `estado` | máquina | estado, corrente (quando houver) |
+| `producao_minuto` | máquina, unidade | unidades, recuperadas (total de cada minuto) |
+| `situacao` | máquina, unidade | estado, hoje, último minuto, última hora, total |
 | `indicadores` | máquina, turno | disponibilidade, performance, qualidade, OEE, percentual da meta |
 
 Dados reais e simulados ficarão em **repositórios separados**, `producao_real` e `producao_demo`.
@@ -258,7 +259,7 @@ O Node.js 26 já instalado não será alterado.
 |---|---|
 | 1880 | Node-RED |
 | 1883 | Mosquitto |
-| 3000 | Grafana |
+| 3010 | Grafana |
 | 8080 | Tela própria |
 | 8086 | InfluxDB |
 

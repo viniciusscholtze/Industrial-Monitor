@@ -36,6 +36,7 @@
 <div class="faixa">DADOS DE DEMONSTRAÇÃO: esta produção é simulada, não vem das máquinas</div>
 <header>
   <h1>Simulador de produção</h1>
+  <a href="/painel-demo">Abrir painel de demonstração</a>
   <button id="chave" class="principal" disabled>Carregando…</button>
 </header>
 <div id="aviso" role="status"></div>
@@ -52,7 +53,7 @@
       <dt>Contado pelo sistema nesta sessão</dt><dd data-c="contados"></dd>
     </dl>
     <fieldset><legend>Produção</legend>
-      <button class="principal" data-a="iniciar">Iniciar</button><button data-a="parar">Parar</button>
+      <button class="principal" data-a="iniciar">Iniciar</button><button data-a="parar">Parar</button><button data-a="desligar">Desligar</button>
       <label>Pulsos por minuto<input type="number" min="1" max="6000" name="velocidade"></label>
       <button data-a="velocidade">Aplicar</button>
     </fieldset>
@@ -114,7 +115,7 @@ function mostrar(maquina) {
   escrever('total', maquina.total); escrever('hoje', maquina.hoje); escrever('minuto', maquina.ultimoMinuto);
   escrever('gerados', m?.gerados); escrever('contados', m?.contados);
   const [texto, classe] = !ligado ? ['Simulação desligada', ''] : !m.comunicando ? ['Sem comunicação', 'falha']
-    : m.produzindo ? ['Produzindo', 'produzindo'] : ['Parada', 'parada'];
+    : m.produzindo ? ['Produzindo', 'produzindo'] : m.ligada ? ['Ligada sem produzir', 'parada'] : ['Desligada', ''];
   const estado = $('.estado', card);
   estado.textContent = texto + (ligado && m.ciclo ? ' (ciclo)' : '');
   estado.className = `estado ${classe}`;

@@ -29,6 +29,15 @@ test('continua contando sem comunicação', () => {
   m.executar('restaurarComunicacao', null, 60_000);
   assert.equal(m.ler(60_000)[0].contador, 60);
 });
+test('parada continua ligada; desligada não', () => {
+  const m = criar(60);
+  m.executar('iniciar', null, 0);
+  m.executar('parar', null, 1000);
+  assert.equal(m.ler(1000)[0].funcionando, true);
+  m.executar('desligar', null, 2000);
+  assert.equal(m.ler(2000)[0].funcionando, false);
+  assert.equal(m.estado().gerados, 1);
+});
 test('alterna produção e parada no ciclo automático', () => {
   const m = criar(60);
   m.executar('ciclo', { produzirSegundos: 10, pararSegundos: 5 }, 0);

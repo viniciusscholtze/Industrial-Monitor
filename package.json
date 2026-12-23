@@ -1,6 +1,6 @@
 {
   "name": "industrial-monitor",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Monitoramento local de produtividade de máquinas industriais",
   "type": "module",
@@ -8,8 +8,9 @@
     "node": ">=24 <25"
   },
   "scripts": {
-    "test": "node --test \"servicos/**/*.test.js\" \"scripts/**/*.test.js\"",
+    "test": "node --test \"servicos/**/*.test.js\" \"scripts/**/*.test.js\" \"paineis/**/*.test.js\"",
     "configurar": "node scripts/configurar.js",
+    "paineis": "node paineis/gerar.js",
     "iniciar": "node scripts/gerenciar.js iniciar",
     "parar": "node scripts/gerenciar.js parar",
     "estado": "node scripts/gerenciar.js estado",

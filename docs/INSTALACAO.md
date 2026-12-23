@@ -37,7 +37,7 @@ $env:PATH = "$PWD\ferramentas\node;$env:PATH"; npm.cmd ci
 
 | Programa | Endereço | Usuário | Senha em `config/segredos.json` |
 |---|---|---|---|
-| Grafana | http://127.0.0.1:3000 | admin | `grafanaSenha` |
+| Grafana | http://127.0.0.1:3010 | admin | `grafanaSenha` |
 | Node-RED | http://127.0.0.1:1880 | admin | `nodeRedSenha` |
 | InfluxDB | http://127.0.0.1:8086 | admin | `influxSenha` |
 | Simulador (tela) | http://127.0.0.1:8080 | não exige | não exige |

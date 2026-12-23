@@ -8,7 +8,7 @@ export function criarProducao(banco, registrarEvento) {
     fonte: banco.prepare(`
       SELECT f.id, f.origem, f.maquina_id AS maquinaId, f.modulo_contador AS moduloContador,
              f.zera_ao_reiniciar AS zeraAoReiniciar, f.limite_unidades_minuto AS limiteUnidadesMinuto,
-             f.silencio_segundos AS silencioSegundos, m.codigo, m.unidade_singular AS unidade
+             f.silencio_segundos AS silencioSegundos, m.codigo, m.unidade_singular AS unidade, m.unidade_plural AS unidadePlural
       FROM fontes_sinal f JOIN maquinas m ON m.id = f.maquina_id
       WHERE f.identificador = ? AND f.ativa = 1 AND m.ativa = 1 AND m.monitoramento_ativo = 1`),
     estado: banco.prepare('SELECT * FROM estado_fonte WHERE fonte_id = ?'),
@@ -18,10 +18,13 @@ export function criarProducao(banco, registrarEvento) {
         (fonte_id, inicializacao, sequencia, contador, incremento, funcionando, situacao, horario, recebida_em)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
     gravarEstado: banco.prepare(`
-      INSERT INTO estado_fonte VALUES (?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO estado_fonte
+        (fonte_id, inicializacao, sequencia, contador, funcionando, horario, recebida_em, ultimo_pulso_em)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT DO UPDATE SET inicializacao = excluded.inicializacao, sequencia = excluded.sequencia,
         contador = excluded.contador, funcionando = excluded.funcionando,
-        horario = excluded.horario, recebida_em = excluded.recebida_em`),
+        horario = excluded.horario, recebida_em = excluded.recebida_em,
+        ultimo_pulso_em = COALESCE(excluded.ultimo_pulso_em, ultimo_pulso_em)`),
     somarInicializacao: banco.prepare(`
       INSERT INTO inicializacoes_fonte VALUES (?, ?, ?)
       ON CONFLICT DO UPDATE SET unidades = unidades + excluded.unidades`),
@@ -30,7 +33,8 @@ export function criarProducao(banco, registrarEvento) {
       ON CONFLICT DO UPDATE SET total = total + excluded.total RETURNING total`),
     somarMinuto: banco.prepare(`
       INSERT INTO producao_minuto VALUES (?, ?, ?, ?, ?)
-      ON CONFLICT DO UPDATE SET unidades = unidades + excluded.unidades, recuperadas = recuperadas + excluded.recuperadas`),
+      ON CONFLICT DO UPDATE SET unidades = unidades + excluded.unidades, recuperadas = recuperadas + excluded.recuperadas
+      RETURNING unidades, recuperadas`),
     enfileirar: banco.prepare('INSERT INTO fila_influx (origem, linha) VALUES (?, ?)'),
     limpar: banco.prepare('DELETE FROM leituras WHERE recebida_em < ?'),
     resumo: banco.prepare(`
@@ -39,6 +43,8 @@ export function criarProducao(banco, registrarEvento) {
           WHERE p.maquina_id = m.id AND p.origem = @origem AND p.minuto >= @inicioDia) AS hoje,
         (SELECT COALESCE(SUM(l.incremento), 0) FROM leituras l JOIN fontes_sinal f ON f.id = l.fonte_id
           WHERE f.maquina_id = m.id AND f.origem = @origem AND l.horario > @umMinutoAtras) AS ultimoMinuto,
+        (SELECT COALESCE(SUM(l.incremento), 0) FROM leituras l JOIN fontes_sinal f ON f.id = l.fonte_id
+          WHERE f.maquina_id = m.id AND f.origem = @origem AND l.horario > @umaHoraAtras) AS ultimaHora,
         (SELECT MAX(e.recebida_em) FROM estado_fonte e JOIN fontes_sinal f ON f.id = e.fonte_id
           WHERE f.maquina_id = m.id AND f.origem = @origem) AS ultimaLeitura
       FROM maquinas m LEFT JOIN contadores c ON c.maquina_id = m.id AND c.origem = @origem
@@ -79,12 +85,16 @@ export function criarProducao(banco, registrarEvento) {
     if (aviso) registrarEvento('aviso', codigo, aviso, { fonte: leitura.fonte, sequencia, contador });
     if (situacao === 'suspeita') return resultado;
 
-    sql.gravarEstado.run(fonte.id, inicializacao, sequencia, contador, funcionando, horario, recebidaEm);
+    sql.gravarEstado.run(fonte.id, inicializacao, sequencia, contador, funcionando, horario, recebidaEm,
+      incremento > 0 ? recebidaEm : null);
     sql.somarInicializacao.run(fonte.id, inicializacao, incremento);
     const { total } = sql.somarTotal.get(fonte.maquinaId, origem, incremento);
     if (incremento > 0) {
-      sql.somarMinuto.run(fonte.maquinaId, origem, `${horario.slice(0, 16)}:00.000Z`,
-        incremento, situacao === 'recuperada' ? incremento : 0);
+      const minuto = `${horario.slice(0, 16)}:00.000Z`;
+      const parcial = sql.somarMinuto.get(fonte.maquinaId, origem, minuto, incremento, situacao === 'recuperada' ? incremento : 0);
+      // Leva o total do minuto, não a diferença: cada envio substitui o anterior e reenviar não duplica.
+      sql.enfileirar.run(origem, `producao_minuto,maquina=${codigo},unidade=${fonte.unidadePlural} `
+        + `unidades=${parcial.unidades}i,recuperadas=${parcial.recuperadas}i ${Date.parse(minuto)}`);
     }
     const ligada = funcionando === null ? '' : `,funcionando=${funcionando}i`;
     sql.enfileirar.run(origem,
@@ -97,7 +107,8 @@ export function criarProducao(banco, registrarEvento) {
     resumo(origem, agora = new Date()) {
       const inicioDia = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
       return sql.resumo.all({
-        origem, inicioDia: inicioDia.toISOString(), umMinutoAtras: new Date(agora - 60_000).toISOString(),
+        origem, inicioDia: inicioDia.toISOString(),
+        umMinutoAtras: new Date(agora - 60_000).toISOString(), umaHoraAtras: new Date(agora - 3_600_000).toISOString(),
       });
     },
     unidadesDaSessao: (fonte, sessao) => sql.porSessao.get(fonte, `${sessao}-`, `${sessao}-`).unidades,

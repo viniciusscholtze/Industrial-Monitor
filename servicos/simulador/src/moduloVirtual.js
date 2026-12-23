@@ -19,6 +19,7 @@ export function criarModuloVirtual({ fonte, sessao, pulsosPorMinuto, agora }) {
   let gerados = 0;
   let fracao = 0;
   let produzindo = false;
+  let ligada = true;
   let comunicando = true;
   let ultimoInstante = agora;
   let ciclo = null;
@@ -47,12 +48,15 @@ export function criarModuloVirtual({ fonte, sessao, pulsosPorMinuto, agora }) {
   }
 
   const acoes = {
-    iniciar() { ciclo = null; produzindo = true; },
+    iniciar() { ciclo = null; ligada = true; produzindo = true; },
+    // Parada, mas ainda energizada: o sensor de corrente continuaria acusando a máquina ligada.
     parar() { ciclo = null; produzindo = false; },
+    desligar() { acoes.parar(); ligada = false; },
     velocidade(valor) { pulsosPorMinuto = inteiroEntre(valor, 1, LIMITE_PULSOS_MINUTO, 'A velocidade'); },
     ciclo(valor, instante) {
       const produzirSegundos = inteiroEntre(valor?.produzirSegundos, 1, 86_400, 'O tempo de produção');
       const pararSegundos = inteiroEntre(valor?.pararSegundos, 1, 86_400, 'O tempo de parada');
+      ligada = true;
       produzindo = true;
       ciclo = { produzirSegundos, pararSegundos, proximaTroca: instante + produzirSegundos * 1000 };
     },
@@ -78,7 +82,7 @@ export function criarModuloVirtual({ fonte, sessao, pulsosPorMinuto, agora }) {
       if (!comunicando) return [];
       const leitura = {
         fonte, inicializacao: `${sessao}-${reinicios}`, sequencia, contador,
-        funcionando: produzindo, horario: new Date(instante).toISOString(),
+        funcionando: ligada, horario: new Date(instante).toISOString(),
       };
       sequencia += 1;
       const mensagens = [leitura];
@@ -91,7 +95,7 @@ export function criarModuloVirtual({ fonte, sessao, pulsosPorMinuto, agora }) {
     },
 
     estado: () => ({
-      produzindo, comunicando, pulsosPorMinuto, gerados,
+      ligada, produzindo, comunicando, pulsosPorMinuto, gerados,
       ciclo: ciclo && { produzirSegundos: ciclo.produzirSegundos, pararSegundos: ciclo.pararSegundos },
     }),
   };

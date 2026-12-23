@@ -1,0 +1,657 @@
+{
+  "uid": "im-real-geral",
+  "title": "Visão geral",
+  "tags": [
+    "industrial-monitor",
+    "producao-real"
+  ],
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": false,
+  "graphTooltip": 0,
+  "timezone": "America/Sao_Paulo",
+  "weekStart": "monday",
+  "time": {
+    "from": "now/d",
+    "to": "now"
+  },
+  "refresh": "5s",
+  "timepicker": {
+    "refresh_intervals": [
+      "5s",
+      "30s",
+      "1m",
+      "5m"
+    ]
+  },
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "Painéis",
+      "tags": [
+        "producao-real"
+      ],
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "targetBlank": false
+    }
+  ],
+  "annotations": {
+    "list": []
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "maquina",
+        "label": "Máquina",
+        "type": "query",
+        "datasource": {
+          "type": "influxdb",
+          "uid": "im-real"
+        },
+        "query": {
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: -10y)\n  |> filter(fn: (r) => r._measurement == \"situacao\" and r._field == \"nome\")\n  |> last()\n  |> group()\n  |> map(fn: (r) => ({_value: r.maquina + \"|\" + r.maquina + \" · \" + r._value}))",
+          "refId": "maquinas"
+        },
+        "definition": "Máquinas",
+        "regex": "/^(?<value>[^|]+)\\|(?<text>.+)$/",
+        "refresh": 1,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": []
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "im-real"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "im-real"
+          },
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: -20s)\n  |> filter(fn: (r) => r._measurement == \"situacao\" and r._field == \"hoje\")\n  \n  |> last()\n  |> group(columns: [\"unidade\"])\n  |> sum()"
+        }
+      ],
+      "type": "stat",
+      "title": "Produção de hoje por unidade",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 9,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__field.labels.unidade}",
+          "decimals": 0,
+          "unit": "locale",
+          "noValue": "Sistema sem dados",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "vertical",
+        "wideLayout": false
+      }
+    },
+    {
+      "id": 2,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "im-real"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "im-real"
+          },
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: -20s)\n  |> filter(fn: (r) => r._measurement == \"situacao\" and r._field == \"estado\")\n  \n  |> last()\n  |> group()\n  |> map(fn: (r) => ({_value: if r._value == 2 then 1 else 0, _time: r._time}))\n  |> toInt()\n  |> sum()"
+        }
+      ],
+      "type": "stat",
+      "title": "Máquinas produzindo",
+      "gridPos": {
+        "x": 9,
+        "y": 0,
+        "w": 5,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "Máquinas produzindo",
+          "decimals": 0,
+          "noValue": "–",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 3,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "im-real"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "im-real"
+          },
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: -20s)\n  |> filter(fn: (r) => r._measurement == \"situacao\" and r._field == \"estado\")\n  \n  |> last()\n  |> group()\n  |> map(fn: (r) => ({_value: if r._value == 0 or r._value == 1 or r._value == 3 then 1 else 0, _time: r._time}))\n  |> toInt()\n  |> sum()"
+        }
+      ],
+      "type": "stat",
+      "title": "Máquinas sem produzir",
+      "gridPos": {
+        "x": 14,
+        "y": 0,
+        "w": 5,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "Máquinas sem produzir",
+          "decimals": 0,
+          "noValue": "–",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 4,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "im-real"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "im-real"
+          },
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: -20s)\n  |> filter(fn: (r) => r._measurement == \"situacao\" and r._field == \"estado\")\n  \n  |> last()\n  |> group()\n  |> map(fn: (r) => ({_value: if r._value >= 4 then 1 else 0, _time: r._time}))\n  |> toInt()\n  |> sum()"
+        }
+      ],
+      "type": "stat",
+      "title": "Máquinas sem sinal",
+      "gridPos": {
+        "x": 19,
+        "y": 0,
+        "w": 5,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "Máquinas sem sinal",
+          "decimals": 0,
+          "noValue": "–",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 5,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "im-real"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "im-real"
+          },
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: -20s)\n  |> filter(fn: (r) => r._measurement == \"situacao\" and r._field == \"estado\")\n  |> filter(fn: (r) => r.maquina == \"${maquina}\")\n  |> last()"
+        }
+      ],
+      "type": "stat",
+      "title": "${maquina:text}",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 3
+      },
+      "repeat": "maquina",
+      "repeatDirection": "h",
+      "maxPerRow": 2,
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "Situação",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Desligada",
+                  "color": "#6f7c88",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Ligada sem produzir",
+                  "color": "#f2a600",
+                  "index": 1
+                },
+                "2": {
+                  "text": "Produzindo",
+                  "color": "#008a17",
+                  "index": 2
+                },
+                "3": {
+                  "text": "Sem produção",
+                  "color": "#f2a600",
+                  "index": 3
+                },
+                "4": {
+                  "text": "Sem comunicação",
+                  "color": "#6b3fa0",
+                  "index": 4
+                },
+                "5": {
+                  "text": "Sem sensor instalado",
+                  "color": "#9aa5b1",
+                  "index": 5
+                }
+              }
+            }
+          ],
+          "noValue": "Sistema sem dados",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#6f7c88"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": false
+      }
+    },
+    {
+      "id": 6,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "im-real"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "im-real"
+          },
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: -20s)\n  |> filter(fn: (r) => r._measurement == \"situacao\" and r._field == \"hoje\")\n  |> filter(fn: (r) => r.maquina == \"${maquina}\")\n  |> last()"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "im-real"
+          },
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: -20s)\n  |> filter(fn: (r) => r._measurement == \"situacao\" and r._field == \"ultimo_minuto\")\n  |> filter(fn: (r) => r.maquina == \"${maquina}\")\n  |> last()"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "im-real"
+          },
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: -20s)\n  |> filter(fn: (r) => r._measurement == \"situacao\" and r._field == \"ultima_hora\")\n  |> filter(fn: (r) => r.maquina == \"${maquina}\")\n  |> last()"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "im-real"
+          },
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: -20s)\n  |> filter(fn: (r) => r._measurement == \"situacao\" and r._field == \"total\")\n  |> filter(fn: (r) => r.maquina == \"${maquina}\")\n  |> last()"
+        }
+      ],
+      "type": "stat",
+      "title": "${maquina:text}: produção",
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 12,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "unit": "locale",
+          "noValue": "–",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Hoje"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Último minuto"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Última hora"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "D"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Acumulado"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "vertical",
+        "wideLayout": false
+      },
+      "repeat": "maquina",
+      "repeatDirection": "h",
+      "maxPerRow": 2
+    },
+    {
+      "id": 7,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "im-real"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "im-real"
+          },
+          "query": "import \"timezone\"\noption location = timezone.fixed(offset: -3h)\nfrom(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"producao_minuto\" and r._field == \"unidades\")\n  |> filter(fn: (r) => r.maquina == \"${maquina}\")\n  |> group()\n  |> aggregateWindow(every: 1h, offset: if \"1h\" == \"1w\" then 4d else 0d, fn: sum, createEmpty: true, timeSrc: \"_start\")\n  |> fill(value: 0)\n  |> keep(columns: [\"_time\", \"_value\"])"
+        }
+      ],
+      "type": "timeseries",
+      "title": "${maquina:text}: produção por hora, hoje",
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "Unidades",
+          "decimals": 0,
+          "unit": "locale",
+          "min": 0,
+          "noValue": "Sem produção registrada no período",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#257de0"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "barAlignment": 1,
+            "barWidthFactor": 0.8,
+            "fillOpacity": 100,
+            "lineWidth": 0,
+            "showPoints": "never",
+            "axisSoftMin": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": false,
+          "displayMode": "hidden",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "repeat": "maquina",
+      "repeatDirection": "h",
+      "maxPerRow": 2
+    },
+    {
+      "id": 8,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "im-real"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "im-real"
+          },
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"situacao\" and r._field == \"estado\")\n  |> group(columns: [\"maquina\"])\n  |> aggregateWindow(every: if int(v: v.windowPeriod) < int(v: 10s) then 10s else v.windowPeriod, fn: last, createEmpty: true, timeSrc: \"_start\")\n  |> keep(columns: [\"_time\", \"_value\", \"maquina\"])"
+        }
+      ],
+      "type": "state-timeline",
+      "title": "Situação das máquinas ao longo do dia",
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 24,
+        "h": 6
+      },
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__field.labels.maquina}",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Desligada",
+                  "color": "#6f7c88",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Ligada sem produzir",
+                  "color": "#f2a600",
+                  "index": 1
+                },
+                "2": {
+                  "text": "Produzindo",
+                  "color": "#008a17",
+                  "index": 2
+                },
+                "3": {
+                  "text": "Sem produção",
+                  "color": "#f2a600",
+                  "index": 3
+                },
+                "4": {
+                  "text": "Sem comunicação",
+                  "color": "#6b3fa0",
+                  "index": 4
+                },
+                "5": {
+                  "text": "Sem sensor instalado",
+                  "color": "#9aa5b1",
+                  "index": 5
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#6f7c88"
+          },
+          "custom": {
+            "fillOpacity": 100,
+            "lineWidth": 0,
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "alignValue": "left",
+        "rowHeight": 0.7,
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      }
+    }
+  ]
+}
