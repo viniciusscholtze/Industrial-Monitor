@@ -18,6 +18,7 @@ export const COLUNAS = [
   { id: 'performance', titulo: 'Performance', tipo: 'percentual' },
   { id: 'qualidade', titulo: 'Qualidade', tipo: 'percentual' },
   { id: 'oee', titulo: 'OEE', tipo: 'percentual' },
+  { id: 'espera', titulo: 'Espera inicial', tipo: 'duracao' },
   { id: 'programado', titulo: 'Tempo programado', tipo: 'duracao' },
   { id: 'funcionando', titulo: 'Funcionando', tipo: 'duracao' },
   { id: 'parado', titulo: 'Parada', tipo: 'duracao' },
@@ -78,12 +79,12 @@ export function criarRelatorios({ cadastro, indicadores, ocorrenciasOperador }) 
       refugos: janelas.some((j) => j.refugos !== null) ? calculo.refugos : null,
       disponibilidade: calculo.disponibilidade.valor, performance: calculo.performance.valor,
       qualidade: calculo.qualidade.valor, oee: calculo.oee.valor,
-      programado: somar('programado'), funcionando: somar('funcionando'), parado: somar('parado'), semDados: somar('semDados'),
+      espera: somar('espera'), programado: somar('programado'), funcionando: somar('funcionando'), parado: somar('parado'), semDados: somar('semDados'),
       observacao: [emAndamento ? 'Em andamento' : null, calculo.oee.motivo ? `OEE indisponível: ${calculo.oee.motivo}` : calculo.alerta].filter(Boolean).join('. '),
     };
   }
 
-  const vazia = (l) => !l.unidades && !l.programado && !l.funcionando && !l.parado;
+  const vazia = (l) => !l.unidades && !l.programado && !l.funcionando && !l.parado && !l.espera;
 
   function agruparDias(dias, { agrupar, ate }, agora) {
     if (agrupar === 'turno') {

@@ -119,7 +119,7 @@ test('CSV usa o formato brasileiro e neutraliza fórmulas', (t) => {
   const relatorio = gerar({ de: '2026-01-05', ate: '2026-01-05' });
   const [cabecalho, linha] = paraCsv(relatorio).toString('utf8').split('\r\n');
   assert.ok(cabecalho.startsWith('\uFEFFMáquina;Nome;Unidade;Período;Produção'));
-  assert.match(linha, /^M01;Convertedora de papel para sacos;sacos;05\/01\/2026 \(seg\);11520;12000;96,0%;-480;72;87,5%;91,4%;99,4%;79,5%;8:00;7:00;1:00;0:00;/);
+  assert.match(linha, /^M01;Convertedora de papel para sacos;sacos;05\/01\/2026 \(seg\);11520;12000;96,0%;-480;72;87,5%;91,4%;99,4%;79,5%;0:00;8:00;7:00;1:00;0:00;/);
   assert.ok(paraCsv(relatorio, 'paradas').toString('utf8').includes(`05/01/2026 09:00:00;05/01/2026 10:00:00;1:00;Limpeza;Não;"'=1+1;""x""";`));
 });
 
@@ -131,7 +131,7 @@ test('Excel guarda números, percentuais e horários de verdade', async (t) => {
   const linha = livro.worksheets[0].getRow(5);
   assert.equal(linha.getCell(2).value, 11520);
   assert.equal(linha.getCell(6 + 1).numFmt, '0.0%');
-  assert.equal(linha.getCell(11).value.toISOString(), '1899-12-30T08:00:00.000Z'); // 8 h, no calendário do Excel
+  assert.equal(linha.getCell(12).value.toISOString(), '1899-12-30T08:00:00.000Z'); // 8 h, no calendário do Excel
   assert.equal(livro.worksheets[0].getRow(7).getCell(1).value, 'Total do período');
   const parada = livro.worksheets[1].getRow(5);
   assert.equal(parada.getCell(1).value.toISOString(), '2026-01-05T09:00:00.000Z');

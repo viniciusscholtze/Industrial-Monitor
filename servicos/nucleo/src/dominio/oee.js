@@ -1,10 +1,10 @@
+import { PARADOS } from './estado.js';
 import { cruzar, duracao, subtrair } from './intervalos.js';
 
 /** Acima desta parte do tempo programado sem dados, o indicador fica indisponível. */
 const LIMITE_SEM_DADOS = 0.05;
 /** Margem para o arredondamento dos tempos, relevante em turnos recém-iniciados. */
 const LIMITE_PERFORMANCE = 1.05;
-const PARADOS = new Set(['desligada', 'ligada_sem_produzir', 'sem_producao']);
 
 const disponivel = (valor) => ({ valor, motivo: null });
 const indisponivel = (motivo) => ({ valor: null, motivo });
@@ -13,18 +13,19 @@ const indisponivel = (motivo) => ({ valor: null, motivo });
  * Calcula disponibilidade, performance, qualidade e OEE de um ou mais turnos.
  *
  * janela: {
- *   nome, periodo: [início, fim até agora], pausas: [[i, f]], paradasProgramadas: [[i, f]],
+ *   nome, periodo: [início da medição, fim até agora], espera: [[i, f]] antes do primeiro pulso, pausas: [[i, f]], paradasProgramadas: [[i, f]],
  *   eventos: [{ estado, inicio, fim }], unidades, refugos (null se não lançado), cicloIdeal (segundos ou null)
  * }
  */
 export function calcularIndicadores(janelas) {
-  const soma = { programado: 0, funcionando: 0, parado: 0, semDados: 0, funcionandoTotal: 0, unidades: 0, refugos: 0, tempoIdeal: 0 };
+  const soma = { programado: 0, funcionando: 0, parado: 0, semDados: 0, espera: 0, funcionandoTotal: 0, unidades: 0, refugos: 0, tempoIdeal: 0 };
   for (const j of janelas) {
     const programado = subtrair([j.periodo], [...j.pausas, ...j.paradasProgramadas]);
     const tempo = (filtro, base) => duracao(cruzar(base, j.eventos.filter((e) => filtro(e.estado)).map((e) => [e.inicio, e.fim])));
     const funcionando = tempo((e) => e === 'produzindo', programado);
     const parado = tempo((e) => PARADOS.has(e), programado);
     soma.programado += duracao(programado);
+    soma.espera += duracao(subtrair(j.espera ?? [], [...j.pausas, ...j.paradasProgramadas]));
     soma.funcionando += funcionando;
     soma.parado += parado;
     soma.semDados += duracao(programado) - funcionando - parado;
@@ -38,6 +39,7 @@ export function calcularIndicadores(janelas) {
   const faltaCiclo = janelas.some((j) => j.cicloIdeal === null);
   const semRefugo = janelas.find((j) => j.unidades > 0 && j.refugos === null);
   const motivoGeral = !janelas.length ? 'Nenhum turno cadastrado para hoje até agora'
+    : soma.programado === 0 && soma.espera > 0 ? 'A máquina ainda não começou a produzir'
     : soma.programado === 0 ? 'Ainda não há tempo programado'
       : soma.semDados / soma.programado > LIMITE_SEM_DADOS ? `Faltam dados de ${Math.round(soma.semDados / 60_000)} min do tempo programado`
         : null;
@@ -58,6 +60,6 @@ export function calcularIndicadores(janelas) {
     disponibilidade, performance, qualidade, oee,
     alerta: performance.valor > LIMITE_PERFORMANCE ? 'Performance acima de 100%: confira o tempo de ciclo ideal' : null,
     unidades: soma.unidades, refugos: soma.refugos,
-    segundos: Object.fromEntries(['programado', 'funcionando', 'parado', 'semDados'].map((k) => [k, Math.round(soma[k] / 1000)])),
+    segundos: Object.fromEntries(['programado', 'funcionando', 'parado', 'semDados', 'espera'].map((k) => [k, Math.round(soma[k] / 1000)])),
   };
 }

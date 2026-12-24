@@ -33,7 +33,7 @@ test('OEE confere com o exemplo feito à mão', () => {
   perto(r.performance.valor, 0.8);
   perto(r.qualidade.valor, 0.95);
   perto(r.oee.valor, 0.684);
-  assert.deepEqual(r.segundos, { programado: 24000, funcionando: 21600, parado: 2400, semDados: 0 });
+  assert.deepEqual(r.segundos, { programado: 24000, funcionando: 21600, parado: 2400, semDados: 0, espera: 0 });
 });
 
 test('dados ausentes deixam o indicador indisponível, com o motivo', () => {

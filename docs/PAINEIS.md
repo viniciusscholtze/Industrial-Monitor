@@ -19,6 +19,7 @@ A consulta não exige senha e só funciona neste computador. Para ver o menu do 
 | Desligada | O sensor de corrente indica máquina desligada |
 | Sem comunicação | O módulo parou de responder; não significa que a máquina parou |
 | Sem sensor instalado | Nenhum módulo cadastrado para a máquina |
+| Aguardando início | O sistema está pronto e a máquina ainda não deu o primeiro pulso do dia de trabalho; não conta como parada |
 
 O intervalo de inatividade começa em 60 segundos, apenas como ponto de partida. O valor de cada máquina será definido na calibração.
 

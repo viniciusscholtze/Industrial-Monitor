@@ -10,6 +10,7 @@ const ESTADOS = {
   3: ['Sem produção', '#f2a600'],
   4: ['Sem comunicação', '#6b3fa0'],
   5: ['Sem sensor instalado', '#9aa5b1'],
+  6: ['Aguardando início', '#257de0'],
 };
 const ORIGENS = {
   real: { fonte: 'im-real', nome: '', etiqueta: 'producao-real' },

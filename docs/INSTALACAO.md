@@ -33,6 +33,17 @@ $env:PATH = "$PWD\ferramentas\node;$env:PATH"; npm.cmd ci
 
 `Configurar.cmd` pode ser repetido sem apagar dados. Execute-o também depois de atualizar o projeto. Depois disso, a internet não é necessária.
 
+## 4. Abrir junto com o Windows
+
+Execute `AtivarInicioAutomatico.cmd` uma vez. Para voltar atrás, execute `DesativarInicioAutomatico.cmd`.
+
+- O sistema inicia quando a pessoa **entra no Windows**, com uma janela minimizada, e abre o painel no navegador em cerca de um minuto. O registro fica em `dados/registros/partida.log`.
+- Se o computador pedir senha, nada inicia antes de ela ser digitada. A partida antes do login, como serviço do Windows, está prevista para a Etapa 7.
+- O computador não pode entrar em suspensão durante a produção.
+- A máquina aparece como "Aguardando início" até o primeiro pulso do dia. Veja [EFICIENCIA.md](EFICIENCIA.md).
+
+O atalho guarda a pasta do projeto. Se ela mudar de lugar, ative de novo.
+
 ## Endereços e senhas
 
 | Programa | Endereço | Usuário | Senha em `config/segredos.json` |

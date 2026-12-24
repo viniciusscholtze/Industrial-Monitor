@@ -20,6 +20,7 @@ Depois de iniciar, abra no navegador:
 | `Configurar.cmd` | Prepara senhas e bancos. Execute uma vez, após a instalação. |
 | `Iniciar.cmd` | Inicia todos os programas. |
 | `Parar.cmd` | Encerra todos os programas. |
+| `AtivarInicioAutomatico.cmd` | Faz o sistema abrir junto com o Windows. `DesativarInicioAutomatico.cmd` desfaz. |
 | `Verificar.cmd` | Testa a comunicação e mostra o consumo de memória. |
 
 - [Instalação e solução de problemas](docs/INSTALACAO.md)

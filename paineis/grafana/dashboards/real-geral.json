@@ -395,6 +395,11 @@
                   "text": "Sem sensor instalado",
                   "color": "#9aa5b1",
                   "index": 5
+                },
+                "6": {
+                  "text": "Aguardando início",
+                  "color": "#257de0",
+                  "index": 6
                 }
               }
             }
@@ -916,6 +921,11 @@
                   "text": "Sem sensor instalado",
                   "color": "#9aa5b1",
                   "index": 5
+                },
+                "6": {
+                  "text": "Aguardando início",
+                  "color": "#257de0",
+                  "index": 6
                 }
               }
             }

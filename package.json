@@ -1,6 +1,6 @@
 {
   "name": "industrial-monitor",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "description": "Monitoramento local de produtividade de máquinas industriais",
   "type": "module",

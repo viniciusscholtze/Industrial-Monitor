@@ -1,6 +1,7 @@
-const PARADOS = new Set(['desligada', 'ligada_sem_produzir', 'sem_producao']);
+import { PARADOS } from '../dominio/estado.js';
+
 /** Sem confirmação por mais que isto, o período fica sem dados (sistema parado, por exemplo). */
-const LACUNA_MS = 15_000;
+export const LACUNA_MS = 15_000;
 
 /** Mantém a linha do tempo de estados e as paradas de cada máquina. */
 export function criarSituacoes(banco) {
@@ -17,6 +18,14 @@ export function criarSituacoes(banco) {
     eventos: banco.prepare(`
       SELECT estado, inicio, COALESCE(fim, confirmado_ate) AS fim FROM eventos_estado
       WHERE maquina_id = ? AND origem = ? AND inicio < ? AND COALESCE(fim, confirmado_ate) > ? ORDER BY inicio`),
+    producaoEmCurso: banco.prepare(`
+      SELECT estado, COALESCE(fim, confirmado_ate) AS fim FROM eventos_estado
+      WHERE maquina_id = ? AND origem = ? AND inicio < ? ORDER BY inicio DESC LIMIT 1`),
+    primeiroDoEstado: banco.prepare(`
+      SELECT inicio FROM eventos_estado WHERE maquina_id = ? AND origem = ? AND inicio >= ? AND inicio < ? AND estado = 'produzindo' ORDER BY inicio LIMIT 1`),
+    ultimaEspera: banco.prepare(`
+      SELECT COALESCE(fim, confirmado_ate) AS fim FROM eventos_estado
+      WHERE maquina_id = ? AND origem = ? AND inicio >= ? AND inicio < ? AND estado = 'aguardando_inicio' ORDER BY inicio DESC LIMIT 1`),
   };
   const iso = (ms) => new Date(ms).toISOString();
 
@@ -48,6 +57,12 @@ export function criarSituacoes(banco) {
   function atualizarParada(maquinaId, origem, estado, inicio, { ultimoPulso }, agora) {
     let aberta = sql.paradaAberta.get(maquinaId, origem);
     // Se houve pulso depois da última confirmação, a parada acabou enquanto ninguém observava.
+    if (aberta && estado === 'aguardando_inicio') {
+      // A jornada anterior terminou com a máquina parada; a nova ainda não começou.
+      const observada = agora - Date.parse(aberta.confirmada_ate) <= LACUNA_MS;
+      sql.fecharParada.run(observada ? iso(Math.max(inicio, Date.parse(aberta.inicio))) : aberta.confirmada_ate, aberta.id);
+      return;
+    }
     const retomou = aberta && (estado === 'produzindo' || (ultimoPulso && ultimoPulso.getTime() > Date.parse(aberta.confirmada_ate)));
     if (retomou) {
       const observada = agora - Date.parse(aberta.confirmada_ate) <= LACUNA_MS && estado === 'produzindo';
@@ -67,6 +82,18 @@ export function criarSituacoes(banco) {
       const instante = agora.getTime();
       const inicio = atualizarEvento(maquinaId, origem, estado, sinais, instante);
       atualizarParada(maquinaId, origem, estado, inicio, sinais, instante);
+    },
+    /** Quando a máquina começou a produzir no período, ou null. */
+    primeiraProducao(maquinaId, origem, inicio, fim) {
+      const emCurso = sql.producaoEmCurso.get(maquinaId, origem, iso(inicio));
+      if (emCurso?.estado === 'produzindo' && Date.parse(emCurso.fim) > inicio) return inicio;
+      const primeiro = sql.primeiroDoEstado.get(maquinaId, origem, iso(inicio), iso(fim));
+      return primeiro ? Date.parse(primeiro.inicio) : null;
+    },
+    /** Até quando se confirmou que a máquina ainda não tinha começado, ou null. */
+    fimDaEspera(maquinaId, origem, inicio, fim) {
+      const espera = sql.ultimaEspera.get(maquinaId, origem, iso(inicio), iso(fim));
+      return espera ? Date.parse(espera.fim) : null;
     },
     eventos: (maquinaId, origem, inicio, fim) => sql.eventos.all(maquinaId, origem, iso(fim), iso(inicio))
       .map((e) => ({ estado: e.estado, inicio: Date.parse(e.inicio), fim: Date.parse(e.fim) })),

@@ -22,13 +22,17 @@ O operador se identifica pelo nome, sem senha.
 
 | Indicador | Conta |
 |---|---|
-| Tempo programado | Turno até agora, menos pausas e paradas programadas |
+| Tempo programado | Turno até agora, desde o primeiro pulso, menos pausas e paradas programadas |
 | Disponibilidade | Tempo produzindo ÷ tempo programado |
 | Performance | Unidades × ciclo ideal ÷ tempo produzindo |
 | Qualidade | (Unidades − refugos) ÷ unidades |
 | OEE | Disponibilidade × performance × qualidade |
 | Esperado agora | Meta diária × parte já decorrida do tempo programado do dia |
 
+- **Início da medição:** o primeiro pulso do dia de trabalho. Antes dele, a máquina aparece como "Aguardando início", sem contar como parada. Esse tempo fica na coluna "Espera inicial" do relatório, para que um atraso não passe despercebido.
+- A espera vale uma vez por dia de trabalho. Turnos emendados contam como um só: a máquina que quebra num turno continua parada no seguinte. Depois do primeiro pulso, toda interrupção é parada.
+- Se a máquina passar o dia de trabalho inteiro sem produzir, o OEE fica indisponível, e não zero. A produção zerada e a meta não atingida continuam no relatório.
+- Se o sistema for ligado com a máquina já rodando, o período anterior aparece como "Sem dados".
 - O painel mostra os indicadores do turno em andamento. Fora de turno, mostra a soma dos turnos iniciados hoje.
 - Uma parada começa no último pulso, embora só seja percebida depois do limite de inatividade.
 - Interrupções mais curtas que esse limite não pedem motivo.

@@ -26,7 +26,7 @@ export function criarAcompanhamento({ banco, producao, situacoes, indicadores, s
   function situacao(origem, agora = new Date()) {
     return producao.resumo(origem, agora).map((m) => {
       const sinais = lerSinais(m.id, origem);
-      return { ...m, sinais, estado: classificarEstado(sinais, agora) };
+      return { ...m, sinais, estado: classificarEstado(sinais, agora, indicadores.inicioDaJornada(m.id, agora)) };
     });
   }
 
