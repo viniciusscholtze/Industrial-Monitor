@@ -10,7 +10,7 @@ export function criarProducao(banco, registrarEvento) {
              f.zera_ao_reiniciar AS zeraAoReiniciar, f.limite_unidades_minuto AS limiteUnidadesMinuto,
              f.silencio_segundos AS silencioSegundos, m.codigo, m.unidade_singular AS unidade, m.unidade_plural AS unidadePlural
       FROM fontes_sinal f JOIN maquinas m ON m.id = f.maquina_id
-      WHERE f.identificador = ? AND f.ativa = 1 AND m.ativa = 1 AND m.monitoramento_ativo = 1`),
+      WHERE f.identificador = ? AND f.ativa = 1 AND f.contando = 1 AND m.ativa = 1 AND m.monitoramento_ativo = 1`),
     estado: banco.prepare('SELECT * FROM estado_fonte WHERE fonte_id = ?'),
     inicializacaoConhecida: banco.prepare('SELECT 1 FROM inicializacoes_fonte WHERE fonte_id = ? AND inicializacao = ?'),
     gravarLeitura: banco.prepare(`

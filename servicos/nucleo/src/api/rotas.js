@@ -7,7 +7,7 @@ const DIA_MS = 86_400_000;
 const DIAS_VISIVEIS = 7;
 
 /** Liga os endereços da API às operações do sistema. */
-export function criarRotas({ mqttConectado, influx, listarMaquinas, acompanhamento, simulacao, cadastro, indicadores, ocorrenciasOperador, gerarRelatorio, enderecoLocal }) {
+export function criarRotas({ mqttConectado, influx, listarMaquinas, acompanhamento, simulacao, sensores, cadastro, indicadores, ocorrenciasOperador, gerarRelatorio, enderecoLocal }) {
   const origemDe = (valor) => {
     const origem = valor ?? 'real';
     if (!['real', 'demo'].includes(origem)) throw new ErroDeUso('origem deve ser real ou demo');
@@ -57,6 +57,12 @@ export function criarRotas({ mqttConectado, influx, listarMaquinas, acompanhamen
     },
     rotasAdmin: {
       'GET /api/configuracao': () => cadastro.configuracao(),
+      'GET /api/sensores': sensores.listar,
+      'POST /api/sensores': ({ corpo }) => sensores.salvar(corpo, 'administrador'),
+      'POST /api/sensores/contagem': ({ corpo }) => sensores.definirContagem(corpo, 'administrador'),
+      'POST /api/conferencia/iniciar': ({ corpo }) => sensores.iniciarConferencia(corpo),
+      'POST /api/conferencia/concluir': ({ corpo }) => sensores.concluirConferencia(corpo),
+      'POST /api/conferencia/cancelar': ({ corpo }) => sensores.cancelarConferencia(corpo),
       'GET /api/auditoria': cadastro.auditoria,
       'POST /api/configuracao/maquina': ({ corpo }) => cadastro.salvarMaquina(corpo, 'administrador'),
       'POST /api/configuracao/turnos': ({ corpo }) => cadastro.salvarTurnos(corpo.maquina, corpo.turnos, 'administrador'),

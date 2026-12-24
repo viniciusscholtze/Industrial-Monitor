@@ -72,7 +72,6 @@ Decisões principais:
 |---|---|---|---|---|
 | Node.js | 24.24.0 | Executa Node-RED, núcleo e simulador | Versão recomendada pelo Node-RED, com suporte até 30/04/2028 | 38 MB |
 | Node-RED | 5.0.12 | Aquisição | Exige Node 22.9 ou superior | via npm |
-| node-red-contrib-modbus | 5.62.1 | Modbus TCP, na etapa 6 | Exige Node 22 ou superior | via npm |
 | Mosquitto | 2.1.4 | Mensagens MQTT | Instalador para Windows 64 bits | 27 MB |
 | InfluxDB OSS | 2.10.3 | Séries temporais | Binário para Windows 64 bits | 55 MB |
 | Grafana OSS | 13.4.1 | Painéis | Aceita InfluxDB 2.x com a linguagem Flux | 505 MB |
@@ -81,6 +80,7 @@ Decisões principais:
 | WinSW | 2.15.0 | Executa os programas como serviços do Windows, na etapa 7 | Windows 64 bits | 19 MB |
 
 - As combinações acima foram conferidas nos requisitos publicados. **O funcionamento em conjunto será testado na etapa 1.**
+- O Modbus TCP é lido por um programa próprio, `servicos/leitor`, e não pelo node-red-contrib-modbus: ele só contém funções de leitura, é configurado pela tela e dispensa um pacote que baixa dependências de fora do npm. As leituras continuam passando pelo Node-RED.
 - As versões ficarão fixas, sem atualização automática.
 - O InfluxDB 2 ainda recebe correções, mas o fabricante já concentra os novos recursos na versão 3, e o Flux está em modo de manutenção. Como a contagem oficial fica no SQLite, uma troca futura não a colocaria em risco.
 - O Docker não será usado: aumentaria o consumo de memória em um computador já limitado.

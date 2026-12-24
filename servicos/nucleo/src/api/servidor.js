@@ -14,6 +14,7 @@ const ARQUIVOS = {
   '/simulador': ['simulador/index.html', HTML],
   '/operador': ['operador/index.html', HTML],
   '/configuracao': ['configuracao/index.html', HTML],
+  '/sensores': ['sensores/index.html', HTML],
   '/relatorios': ['relatorios/index.html', HTML],
   '/comum/estilo.css': ['comum/estilo.css', 'text/css; charset=utf-8'],
   '/comum/comum.js': ['comum/comum.js', 'text/javascript; charset=utf-8'],

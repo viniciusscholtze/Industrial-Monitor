@@ -6,9 +6,10 @@
     "nodeRed": 1880,
     "nucleo": 8080,
     "simulador": 8081,
+    "leitor": 8082,
     "grafana": 3010
   },
-  "mosquitto": { "pasta": "C:\\Program Files\\mosquitto" },
+  "mosquitto": { "pasta": "C:\\Program Files\\mosquitto", "enderecoNaRede": null },
   "influxdb": {
     "organizacao": "industrial-monitor",
     "repositorios": { "real": "producao_real", "demo": "producao_demo", "diagnostico": "diagnostico" }

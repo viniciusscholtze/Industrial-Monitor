@@ -10,6 +10,7 @@ function preparar(simulacaoAtiva) {
   let instante = 0;
   const receber = criarReceptor({
     producao: { registrarLeitura: (origem, maquina) => { if (maquina === 'M99') throw new Error('não cadastrada'); gravadas.push([origem, maquina]); } },
+    sensores: { observar: (l) => l.fonte !== 'em-teste', atualizarLeitor() {} },
     simulacao: { ativa: () => simulacaoAtiva, atualizarEstado() {} },
     registrarEvento: (...e) => eventos.push(e), agora: () => instante,
   });
@@ -20,6 +21,7 @@ test('simulação desativada recusa dados demo e mantém os reais', () => {
   const { gravadas, receber } = preparar(false);
   receber('im/v1/demo/M01/leitura', LEITURA);
   receber('im/v1/real/M01/leitura', LEITURA);
+  receber('im/v1/real/M01/leitura', LEITURA.replace('"f"', '"em-teste"')); // sensor ainda em conferência
   assert.deepEqual(gravadas, [['real', 'M01']]);
 });
 

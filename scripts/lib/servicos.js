@@ -53,6 +53,14 @@ export function descreverServicos(s) {
       },
     },
     {
+      nome: 'leitor', porta: portas.leitor, saude: url('leitor'),
+      executavel: node, argumentos: [caminho('servicos', 'leitor', 'src', 'principal.js')],
+      ambiente: {
+        IM_ENDERECO: endereco, IM_PORTA: String(portas.leitor),
+        IM_MQTT_URL: mqttUrl, IM_MQTT_USUARIO: 'leitor', IM_MQTT_SENHA: s.mqttLeitor,
+      },
+    },
+    {
       nome: 'simulador', porta: portas.simulador, saude: url('simulador'),
       executavel: node, argumentos: [caminho('servicos', 'simulador', 'src', 'principal.js')],
       ambiente: {

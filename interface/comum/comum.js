@@ -38,8 +38,31 @@ function duracaoTexto(segundos) {
   return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`;
 }
 
+/** Liga o formulário de senha (#entrada, #conteudo, #sair) à tela. Devolve como buscar dados que exigem senha. */
+function comSenha(carregar) {
+  const mostrar = (dentro) => { $('#entrada').hidden = dentro; $('#conteudo').hidden = !dentro; $('#sair').hidden = !dentro; };
+  $('#entrada').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const { senha } = e.target;
+    tentar(async () => { await chamar('/api/entrar', { senha: senha.value }); senha.value = ''; avisar(''); await carregar(); });
+  });
+  $('#sair').addEventListener('click', () => tentar(async () => { await chamar('/api/sair', {}); await carregar(); }));
+  /** Devolve null, já com o pedido de senha na tela, se a pessoa ainda não entrou. */
+  return async (rota) => {
+    try {
+      const dados = await chamar(rota);
+      mostrar(true);
+      return dados;
+    } catch (erro) {
+      if (erro.codigo !== 401) throw erro;
+      if ($('#entrada').hidden) { mostrar(false); $('#entrada').senha.focus(); }
+      return null;
+    }
+  };
+}
+
 (function montarMenu() {
-  const itens = [['/', 'Início'], ['/painel', 'Painel'], ['/operador', 'Operador'], ['/relatorios', 'Relatórios'], ['/configuracao', 'Configuração'], ['/simulador', 'Simulador']];
+  const itens = [['/', 'Início'], ['/painel', 'Painel'], ['/operador', 'Operador'], ['/relatorios', 'Relatórios'], ['/configuracao', 'Configuração'], ['/sensores', 'Sensores'], ['/simulador', 'Simulador']];
   document.body.prepend(criar('nav', { ariaLabel: 'Menu principal' }, criar('strong', {}, 'Industrial Monitor'),
     ...itens.map(([href, texto]) => {
       const link = criar('a', { href }, texto);

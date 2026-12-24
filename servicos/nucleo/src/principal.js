@@ -14,6 +14,7 @@ import { criarIndicadores } from './indicadores.js';
 import { conectarMqtt } from './mensageria/clienteMqtt.js';
 import { criarReceptor } from './mensageria/receptor.js';
 import { criarRelatorios } from './relatorios/relatorio.js';
+import { criarSensores } from './sensores.js';
 import { criarSimulacao } from './simulacao.js';
 
 const UMA_HORA_MS = 3_600_000;
@@ -32,6 +33,7 @@ const influx = criarEnvioInflux({
 });
 const simulacao = criarSimulacao({ banco, producao, publicar: (...args) => mqtt.publicar(...args) });
 const cadastro = criarCadastro(banco);
+const sensores = criarSensores({ banco, cadastro, publicar: (...args) => mqtt.publicar(...args) });
 const situacoes = criarSituacoes(banco);
 const ocorrenciasOperador = criarOcorrencias(banco, cadastro);
 const indicadores = criarIndicadores({ banco, cadastro, situacoes, ocorrenciasOperador });
@@ -39,11 +41,11 @@ const acompanhamento = criarAcompanhamento({ banco, producao, situacoes, indicad
 
 const mqtt = conectarMqtt({
   url: env('IM_MQTT_URL'), usuario: env('IM_MQTT_USUARIO'), senha: env('IM_MQTT_SENHA'),
-  assinaturas: ['im/v1/real/+/leitura', 'im/v1/demo/+/leitura', 'im/v1/simulador/estado', 'im/v1/aquisicao/erro'],
-  aoReceber: criarReceptor({ producao, simulacao, registrarEvento }),
+  assinaturas: ['im/v1/real/+/leitura', 'im/v1/demo/+/leitura', 'im/v1/simulador/estado', 'im/v1/aquisicao/erro', 'im/v1/aquisicao/leitor'],
+  aoReceber: criarReceptor({ producao, simulacao, sensores, registrarEvento }),
   aoMudar(ok) {
     registrarEvento(ok ? 'info' : 'aviso', 'mqtt', ok ? 'Conectado' : 'Conexão perdida');
-    if (ok) simulacao.anunciar();
+    if (ok) { simulacao.anunciar(); sensores.anunciar(); }
   },
 });
 
@@ -55,7 +57,7 @@ const servidor = criarServidor({
     '/painel-demo': `${env('IM_GRAFANA_URL')}/d/im-demo-geral?kiosk`,
   },
   acesso: criarAcesso({ senha: env('IM_ADMIN_SENHA') }),
-  ...criarRotas({ mqttConectado: mqtt.conectado, influx, listarMaquinas, acompanhamento, simulacao, cadastro, indicadores, ocorrenciasOperador,
+  ...criarRotas({ mqttConectado: mqtt.conectado, influx, listarMaquinas, acompanhamento, simulacao, sensores, cadastro, indicadores, ocorrenciasOperador,
     gerarRelatorio: criarRelatorios({ cadastro, indicadores, ocorrenciasOperador }),
     enderecoLocal: `http://${env('IM_ENDERECO')}:${env('IM_PORTA')}`,
   }),

@@ -10,7 +10,7 @@ export function criarAcompanhamento({ banco, producao, situacoes, indicadores, s
     SELECT f.silencio_segundos AS silencioSegundos, m.intervalo_inatividade_segundos AS intervaloInatividade,
            e.funcionando, e.recebida_em AS ultimaLeitura, e.ultimo_pulso_em AS ultimoPulso
     FROM fontes_sinal f JOIN maquinas m ON m.id = f.maquina_id LEFT JOIN estado_fonte e ON e.fonte_id = f.id
-    WHERE m.id = ? AND f.origem = ? AND f.ativa = 1
+    WHERE m.id = ? AND f.origem = ? AND f.ativa = 1 AND f.contando = 1
     ORDER BY e.recebida_em DESC LIMIT 1`);
   const enfileirar = banco.prepare('INSERT INTO fila_influx (origem, linha) VALUES (?, ?)');
   let ultimosIndicadores = -Infinity;

@@ -9,7 +9,7 @@ export function texto(valor, nome, { maximo = 200, obrigatorio = true } = {}) {
   if (obrigatorio && !valor.trim()) throw new ErroDeUso(`Preencha o campo ${nome}`);
   return valor.trim();
 }
-const numeroOuNulo = (valor, nome, { inteiro = true, maximo = 1e9 } = {}) => {
+export const numeroOuNulo = (valor, nome, { inteiro = true, maximo = 1e9 } = {}) => {
   if (valor === null || valor === undefined) return null;
   if (typeof valor !== 'number' || !(valor > 0) || valor > maximo || (inteiro && !Number.isInteger(valor))) {
     throw new ErroDeUso(`${nome}: informe um número ${inteiro ? 'inteiro ' : ''}maior que zero`);
@@ -43,7 +43,7 @@ export function criarCadastro(banco) {
       INSERT INTO auditoria (usuario, acao, entidade, entidade_id, valor_anterior, valor_novo) VALUES (?, ?, ?, ?, ?, ?)`),
     auditoria: banco.prepare(`
       SELECT a.horario, a.usuario, a.acao, a.entidade, m.codigo AS maquina, a.valor_anterior AS anterior, a.valor_novo AS novo
-      FROM auditoria a LEFT JOIN maquinas m ON m.id = a.entidade_id AND a.entidade IN ('maquina', 'turnos', 'parametros')
+      FROM auditoria a LEFT JOIN maquinas m ON m.id = a.entidade_id AND a.entidade IN ('maquina', 'turnos', 'parametros', 'sensor', 'contagem')
       ORDER BY a.id DESC LIMIT 100`),
   };
   const SEM_PARAMETROS = { cicloIdeal: null, metaHora: null, metaTurno: null, metaDia: null };

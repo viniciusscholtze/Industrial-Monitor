@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Industrial Monitor: sensores</title>
+<link rel="stylesheet" href="/comum/estilo.css">
+<style>
+  .contador { font-size: 40px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .numeros { display: flex; flex-wrap: wrap; gap: 32px; margin-top: 14px; }
+  .certo { color: #1d7a3e; font-weight: 600; } .errado { color: #b3261e; font-weight: 600; }
+</style>
+</head>
+<body>
+<header><h1>Sensores</h1><button id="sair" hidden>Sair</button></header>
+<div id="aviso" role="status"></div>
+<main>
+  <form id="entrada" class="card linha" hidden>
+    <label>Senha de administrador<input type="password" name="senha" autocomplete="current-password" required></label>
+    <button class="principal">Entrar</button>
+  </form>
+  <div id="conteudo" hidden>
+    <div class="card linha" style="margin-top:0"><label class="largo">Máquina<select id="maquina"></select></label></div>
+    <div id="sinal"></div>
+    <div id="conferencia"></div>
+    <div id="ligacao"></div>
+  </div>
+</main>
+<script src="/comum/comum.js"></script>
+<script>
+let dados = null;
+let formulariosDe = null;
+const atual = () => dados.maquinas.find((m) => m.codigo === $('#maquina').value);
+const campo = (rotulo, entrada, classe = '') => criar('label', { className: classe }, rotulo, entrada);
+const inteiro = (valor, min, max) => criar('input', { type: 'number', min, max, step: 1, value: valor ?? '', required: true });
+const opcoes = (lista, valor) => {
+  const s = criar('select', {}, ...lista.map(([value, texto]) => criar('option', { value }, texto)));
+  if (valor) s.value = valor;
+  return s;
+};
+const caixa = (rotulo, checked) => {
+  const entrada = criar('input', { type: 'checkbox', checked });
+  return [criar('label', {}, entrada, ` ${rotulo}`), entrada];
+};
+const enviar = (rota, corpo, mensagem) => tentar(async () => { await chamar(rota, corpo); formulariosDe = null; await carregar(); }, mensagem);
+const formulario = (aoEnviar, ...filhos) => criar('form', { className: 'card', onsubmit: (e) => { e.preventDefault(); aoEnviar(); } }, ...filhos);
+
+function mostrarSinal(m) {
+  if (!m.sensor) return criar('div', { className: 'card' }, criar('h2', {}, 'Sinal'), criar('p', { className: 'nota' }, 'Esta máquina ainda não tem sensor. Preencha a ligação abaixo.'));
+  const { contador, ligada, erro } = m.sinal;
+  const [texto, classe] = !m.sensor.ativa ? ['Sensor desativado', ''] : contador !== null && !erro ? ['Recebendo sinal', 'produzindo'] : ['Sem sinal', 'falha'];
+  const motivo = !m.sensor.ativa || (contador !== null && !erro) ? null
+    : !dados.leitorAtivo ? 'O programa que lê os sensores não está respondendo.' : erro ? `Motivo: ${erro}.` : 'Nenhuma leitura chegou até agora.';
+  const alternar = () => {
+    const contando = !m.sensor.contando;
+    const semConferencia = contando && !m.exata;
+    if (semConferencia && !confirm('Ainda não há uma conferência sem diferença com esta ligação. Contar mesmo assim?')) return;
+    if (!contando && !confirm('Parar de contar? O que a máquina produzir a partir de agora não entrará na produção.')) return;
+    enviar('/api/sensores/contagem', { maquina: m.codigo, contando, semConferencia }, contando ? 'A produção desta máquina está sendo contada.' : 'Contagem desligada.');
+  };
+  return criar('div', { className: 'card' },
+    criar('div', { className: 'topo' }, criar('h2', {}, 'Sinal'), criar('span', { className: `estado ${classe}` }, texto)),
+    motivo && criar('p', {}, motivo),
+    criar('div', { className: 'numeros' },
+      criar('div', {}, criar('div', { className: 'nota' }, 'Contador do módulo'), criar('div', { className: 'contador', id: 'contador' }, contador === null ? '–' : numero.format(contador))),
+      criar('div', {}, criar('div', { className: 'nota' }, 'Máquina ligada'), criar('div', { className: 'contador' }, ligada === null ? '–' : ligada ? 'Sim' : 'Não'))),
+    criar('p', {}, m.sensor.contando ? 'A produção desta máquina está sendo contada.' : 'O sinal está só em teste: ainda não entra na produção.'),
+    criar('button', { id: 'contagem', className: m.sensor.contando || !m.exata ? '' : 'principal', disabled: !m.sensor.ativa && !m.sensor.contando, onclick: alternar },
+      m.sensor.contando ? 'Parar de contar' : 'Começar a contar a produção'));
+}
+
+function formularioConferencia(m) {
+  const cartao = [criar('h2', {}, 'Conferência com a contagem manual')];
+  if (!m.conferencia) {
+    const responsavel = criar('input', { required: true, maxLength: 60 });
+    return formulario(() => enviar('/api/conferencia/iniciar', { maquina: m.codigo, responsavel: responsavel.value }, 'Conferência iniciada. Ligue a máquina e conte à mão.'), ...cartao,
+      criar('p', { className: 'nota' }, `Com a máquina parada, inicie a conferência. Depois produza e conte os ${m.unidade} à mão. Pare a máquina antes de concluir.`),
+      criar('div', { className: 'linha' }, campo('Quem vai conferir', responsavel), criar('button', { className: 'principal', disabled: !m.sensor.ativa }, 'Iniciar conferência')));
+  }
+  const manual = inteiro(null, 1, 1e9);
+  const observacoes = criar('input', { maxLength: 500, placeholder: 'Ex.: velocidade máxima' });
+  return formulario(() => enviar('/api/conferencia/concluir', { maquina: m.codigo, manual: manual.valueAsNumber, observacoes: observacoes.value }, 'Conferência concluída. Veja o resultado na tabela.'), ...cartao,
+    criar('p', { className: 'nota' }, `Iniciada por ${m.conferencia.responsavel} em ${dataHora(m.conferencia.inicio)}.`),
+    criar('div', {}, criar('div', { className: 'nota' }, `Contado pelo sistema (${m.unidade})`), criar('div', { className: 'contador', id: 'contado' })),
+    criar('div', { className: 'linha' }, campo('Contagem manual', manual), campo('Observações', observacoes, 'largo'),
+      criar('button', { className: 'principal' }, 'Concluir'),
+      criar('button', { type: 'button', onclick: () => confirm('Descartar esta conferência?') && enviar('/api/conferencia/cancelar', { maquina: m.codigo }, 'Conferência descartada.') }, 'Descartar')));
+}
+
+function resultado(c) {
+  const diferenca = c.sistema - c.manual;
+  if (diferenca === 0) return criar('span', { className: 'certo' }, 'Exata');
+  const inteira = Math.round(c.sistema / c.manual);
+  const dica = inteira >= 2 && Math.abs(c.sistema - inteira * c.manual) <= Math.max(1, c.sistema * 0.01) ? `. O sensor parece dar ${inteira} pulsos por unidade` : '';
+  return criar('span', { className: 'errado' }, `${diferenca > 0 ? '+' : ''}${numero.format(diferenca)}${dica}`);
+}
+
+function tabelaConferencias(m) {
+  if (!m.conferencias.length) return null;
+  return criar('div', { className: 'card rolagem' }, criar('h3', { style: 'margin-top:0' }, 'Conferências concluídas'), criar('table', {},
+    criar('thead', {}, criar('tr', {}, criar('th', {}, 'Início'), criar('th', { className: 'n' }, 'Manual'), criar('th', { className: 'n' }, 'Sistema'), criar('th', {}, 'Diferença'), criar('th', { className: 'n' }, 'Avisos'), criar('th', {}, 'Quem'), criar('th', {}, 'Observações'))),
+    criar('tbody', {}, ...m.conferencias.map((c) => criar('tr', {}, criar('td', {}, dataHora(c.inicio)), criar('td', { className: 'n' }, numero.format(c.manual)),
+      criar('td', { className: 'n' }, numero.format(c.sistema)), criar('td', {}, resultado(c)), criar('td', { className: 'n' }, c.avisos), criar('td', {}, c.responsavel),
+      criar('td', {}, [c.observacoes, c.configuracaoAtual ? '' : 'Feita com outra ligação'].filter(Boolean).join('. ')))))));
+}
+
+function formularioLigacao(m) {
+  const s = m.sensor;
+  const c = s?.conexao ?? {};
+  const modbus = s?.protocolo === 'modbus' ? c : {};
+  const daMqtt = s?.protocolo === 'mqtt' ? c : {};
+  const protocolo = opcoes([['modbus', 'Modbus TCP'], ['mqtt', 'MQTT']], s?.protocolo);
+  const e = {
+    endereco: criar('input', { value: modbus.endereco ?? '', required: true, placeholder: '192.168.0.50' }), porta: inteiro(modbus.porta ?? 502, 1, 65535), unidade: inteiro(modbus.unidade ?? 1, 0, 255),
+    tabela: opcoes([['entrada', 'Entrada (função 4)'], ['retencao', 'Retenção (função 3)']], modbus.tabela), registrador: inteiro(modbus.registrador, 0, 65535),
+    formato: opcoes([['uint32', '32 bits, parte alta primeiro'], ['uint32_invertido', '32 bits, parte baixa primeiro'], ['uint16', '16 bits']], modbus.formato),
+    ligadaTabela: opcoes([['', 'Não instalado'], ['entrada_digital', 'Entrada digital (função 2)'], ['bobina', 'Bobina, só leitura (função 1)']], modbus.ligada?.tabela),
+    ligadaPosicao: inteiro(modbus.ligada?.posicao ?? 0, 0, 65535),
+  };
+  const [rotuloInvertido, invertido] = caixa('Sinal invertido', modbus.ligada?.invertido ?? false);
+  const q = {
+    topico: criar('input', { value: daMqtt.topico ?? `im/modulos/${m.codigo.toLowerCase()}`, required: true }), campoContador: criar('input', { value: daMqtt.campoContador ?? '', placeholder: 'vazio se for só o número' }),
+    campoLigada: criar('input', { value: daMqtt.campoLigada ?? '', placeholder: 'vazio se não houver' }), modulo: criar('input', { type: 'number', min: 2, step: 1, value: daMqtt.modulo ?? '' }),
+  };
+  const limite = inteiro(s?.limite, 1, 1e9);
+  const silencio = inteiro(s?.silencio ?? 30, 1, 3600);
+  const [rotuloAtiva, ativa] = caixa('Ler este sensor', s?.ativa ?? true);
+  const posicao = campo('Posição do sinal', e.ligadaPosicao);
+  const partes = {
+    modbus: criar('fieldset', { style: 'border:0;padding:0;margin:0' },
+      criar('div', { className: 'linha' }, campo('Endereço do módulo na rede', e.endereco), campo('Porta', e.porta), campo('Identificação (Unit ID)', e.unidade)),
+      criar('div', { className: 'linha' }, campo('Tipo de registrador', e.tabela), campo('Registrador (a partir de 0)', e.registrador), campo('Formato do contador', e.formato)),
+      criar('div', { className: 'linha' }, campo('Sinal de máquina ligada', e.ligadaTabela), posicao, rotuloInvertido)),
+    mqtt: criar('fieldset', { style: 'border:0;padding:0;margin:0' },
+      criar('div', { className: 'linha' }, campo('Tópico', q.topico, 'largo'), campo('Campo do contador', q.campoContador, 'largo')),
+      criar('div', { className: 'linha' }, campo('Campo de máquina ligada', q.campoLigada, 'largo'), campo('Valores até o contador voltar a zero, se souber', q.modulo))),
+  };
+  const ajustar = () => {
+    // Desativar também dispensa os campos obrigatórios do outro protocolo.
+    for (const [nome, parte] of Object.entries(partes)) { parte.hidden = nome !== protocolo.value; parte.disabled = parte.hidden; }
+    posicao.hidden = rotuloInvertido.hidden = !e.ligadaTabela.value;
+  };
+  protocolo.addEventListener('change', ajustar);
+  e.ligadaTabela.addEventListener('change', ajustar);
+  ajustar();
+  const ler = () => (protocolo.value === 'modbus' ? {
+    endereco: e.endereco.value, porta: e.porta.valueAsNumber, unidade: e.unidade.valueAsNumber, tabela: e.tabela.value, registrador: e.registrador.valueAsNumber, formato: e.formato.value,
+    ligada: e.ligadaTabela.value ? { tabela: e.ligadaTabela.value, posicao: e.ligadaPosicao.valueAsNumber, invertido: invertido.checked } : null,
+  } : { topico: q.topico.value, campoContador: q.campoContador.value, campoLigada: q.campoLigada.value, modulo: q.modulo.value === '' ? null : q.modulo.valueAsNumber });
+  return formulario(() => {
+    if (s?.contando && !confirm('Se a ligação mudar, a contagem desta máquina será desligada até uma nova conferência. Continuar?')) return;
+    enviar('/api/sensores', { maquina: m.codigo, protocolo: protocolo.value, conexao: ler(), limite: limite.valueAsNumber, silencio: silencio.valueAsNumber, ativa: ativa.checked }, 'Ligação salva.');
+  }, criar('h2', {}, 'Ligação'),
+  criar('p', { className: 'nota' }, 'Os dados estão no manual do módulo. O sistema apenas lê; ele não envia comandos ao módulo nem à máquina.'),
+  criar('div', { className: 'linha' }, campo('Comunicação', protocolo)), partes.modbus, partes.mqtt,
+  criar('div', { className: 'linha' }, campo(`Velocidade máxima (${m.unidade} por minuto)`, limite), campo('Segundos sem leitura até "Sem comunicação"', silencio)),
+  criar('p', { className: 'nota' }, 'Velocidade máxima: a maior que a máquina consegue atingir, com folga. Aumentos acima dela são tratados como erro de leitura e não são somados.'),
+  criar('div', { className: 'linha' }, rotuloAtiva, criar('button', { className: 'principal' }, 'Salvar ligação')));
+}
+
+function mostrar() {
+  const m = atual();
+  if (!m) return;
+  // O foco do teclado não pode se perder quando o contador é atualizado.
+  const comFoco = document.activeElement?.id === 'contagem';
+  $('#sinal').replaceChildren(mostrarSinal(m));
+  if (comFoco) $('#contagem')?.focus();
+  // Os formulários só são refeitos quando mudam, para não apagar o que está sendo digitado.
+  const chave = JSON.stringify([m.codigo, m.sensor, m.conferencia?.inicio, m.conferencias.length]);
+  if (chave !== formulariosDe) {
+    formulariosDe = chave;
+    $('#conferencia').replaceChildren(...(m.sensor ? [formularioConferencia(m), tabelaConferencias(m)].filter(Boolean) : []));
+    $('#ligacao').replaceChildren(formularioLigacao(m));
+  }
+  if (m.conferencia) $('#contado').textContent = numero.format(m.conferencia.sistema);
+}
+
+async function carregar() {
+  dados = await buscar('/api/sensores');
+  if (!dados) return;
+  const codigo = $('#maquina').value;
+  if ($('#maquina').options.length !== dados.maquinas.length) {
+    $('#maquina').replaceChildren(...dados.maquinas.map((m) => criar('option', { value: m.codigo }, `${m.codigo} · ${m.nome}`)));
+    if (codigo) $('#maquina').value = codigo;
+  }
+  mostrar();
+}
+const buscar = comSenha(carregar);
+$('#maquina').addEventListener('change', mostrar);
+tentar(carregar);
+setInterval(() => { if (!$('#conteudo').hidden && !document.hidden) carregar().catch((e) => avisar(e.message)); }, 2000);
+</script>
+</body>
+</html>

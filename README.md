@@ -2,7 +2,7 @@
 
 Monitoramento local de produção e eficiência de máquinas industriais. O sistema apenas lê sinais; ele não controla as máquinas.
 
-**Situação:** Etapa 5 concluída. O sistema conta a produção simulada das duas máquinas, acompanha metas, paradas, refugos e eficiência, e gera relatórios. A ligação com sensores reais ainda será desenvolvida.
+**Situação:** Etapa 6 em andamento. O sistema está pronto para receber sensores por Modbus TCP ou MQTT e foi testado com um módulo simulado. **Nenhum sensor real foi ligado ainda.**
 
 Depois de iniciar, abra no navegador:
 
@@ -13,6 +13,7 @@ Depois de iniciar, abra no navegador:
 | Paradas e refugos | http://127.0.0.1:8080/operador |
 | Relatórios | http://127.0.0.1:8080/relatorios |
 | Configuração | http://127.0.0.1:8080/configuracao |
+| Sensores | http://127.0.0.1:8080/sensores |
 | Simulador | http://127.0.0.1:8080/simulador |
 
 | Arquivo | O que faz |
@@ -27,6 +28,7 @@ Depois de iniciar, abra no navegador:
 - [Painéis](docs/PAINEIS.md)
 - [Metas, paradas e eficiência](docs/EFICIENCIA.md)
 - [Relatórios](docs/RELATORIOS.md)
+- [Sensores: compra, ligação e conferência](docs/SENSORES.md)
 - [Simulador e contagem](docs/SIMULADOR.md)
 - [Planejamento técnico](docs/PLANEJAMENTO.md)
 

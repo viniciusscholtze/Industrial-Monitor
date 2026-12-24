@@ -51,7 +51,7 @@ O atalho guarda a pasta do projeto. Se ela mudar de lugar, ative de novo.
 | Grafana | http://127.0.0.1:3010 | admin | `grafanaSenha` |
 | Node-RED | http://127.0.0.1:1880 | admin | `nodeRedSenha` |
 | InfluxDB | http://127.0.0.1:8086 | admin | `influxSenha` |
-| Configuração | http://127.0.0.1:8080/configuracao | não pede | `adminSenha` |
+| Configuração e sensores | http://127.0.0.1:8080/configuracao | não pede | `adminSenha` |
 | Operador, relatórios e simulador | http://127.0.0.1:8080 | não exige | não exige |
 | Núcleo | http://127.0.0.1:8080/api/saude | não exige | não exige |
 
