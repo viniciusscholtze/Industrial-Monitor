@@ -116,3 +116,32 @@ test('recusa ligações inválidas ou fora da rede local', (t) => {
   c.salvar({ protocolo: 'mqtt', conexao: { topico: 'im/modulos/m01', campoContador: 'total', modulo: null } });
   assert.equal(c.situacao().sensor.conexao.campoContador, 'total');
 });
+
+test('Arduino por USB: queda de energia da placa não perde nem repete contagem', (t) => {
+  const c = preparar(t);
+  const usb = { protocolo: 'usb', conexao: { porta: null, entrada: 1 } };
+  c.salvar(usb);
+  c.ler(100, { sessao: 'P-1' });
+  c.sensores.iniciarConferencia({ maquina: 'M01', responsavel: 'Ana' });
+  c.contar(true, { semConferencia: true });
+  c.ler(100, { sessao: 'P-1' }); c.ler(110, { sessao: 'P-1' });
+  // Religada com o computador desligado: contou 150 desde então, mais do que a última leitura.
+  c.ler(150, { sessao: 'P-2', segundos: 60 });
+  c.ler(151, { sessao: 'P-2' });
+  c.ler(111, { sessao: 'P-1', segundos: -30 }); // mensagem atrasada de antes da queda
+  c.passar(30);
+  assert.equal(c.situacao().conferencia.sistema, 161);
+  assert.equal(c.total(), 161);
+  assert.equal(c.situacao().sensor.contando, true);
+});
+
+test('Arduino por USB: valida a ligação e não deixa duas máquinas usarem o mesmo sinal', (t) => {
+  const c = preparar(t);
+  const salvar = (maquina, conexao) => c.salvar({ maquina, protocolo: 'usb', conexao });
+  assert.throws(() => salvar('M01', { porta: '/dev/x', entrada: 1 }), /Porta USB/);
+  assert.throws(() => salvar('M01', { porta: null, entrada: 3 }), /Entrada/);
+  salvar('M01', { porta: 'com3', entrada: 1 });
+  assert.equal(c.situacao().sensor.conexao.porta, 'COM3');
+  assert.throws(() => salvar('M02', { porta: 'COM3', entrada: 1 }), /M01/);
+  salvar('M02', { porta: 'COM3', entrada: 2 });
+});

@@ -81,6 +81,7 @@ Decisões principais:
 
 - As combinações acima foram conferidas nos requisitos publicados. **O funcionamento em conjunto será testado na etapa 1.**
 - O Modbus TCP é lido por um programa próprio, `servicos/leitor`, e não pelo node-red-contrib-modbus: ele só contém funções de leitura, é configurado pela tela e dispensa um pacote que baixa dependências de fora do npm. As leituras continuam passando pelo Node-RED.
+- O Arduino por USB é a opção de menor custo. Cada linha traz a identificação da placa, o número da partida e uma verificação de erro: a contagem recomeça do zero quando a placa reinicia, e o sistema soma o que veio depois sem repetir. O computador nunca escreve na placa.
 - As versões ficarão fixas, sem atualização automática.
 - O InfluxDB 2 ainda recebe correções, mas o fabricante já concentra os novos recursos na versão 3, e o Flux está em modo de manutenção. Como a contagem oficial fica no SQLite, uma troca futura não a colocaria em risco.
 - O Docker não será usado: aumentaria o consumo de memória em um computador já limitado.

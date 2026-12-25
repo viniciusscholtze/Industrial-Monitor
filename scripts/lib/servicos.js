@@ -58,6 +58,7 @@ export function descreverServicos(s) {
       ambiente: {
         IM_ENDERECO: endereco, IM_PORTA: String(portas.leitor),
         IM_MQTT_URL: mqttUrl, IM_MQTT_USUARIO: 'leitor', IM_MQTT_SENHA: s.mqttLeitor,
+        ...(config.instalacaoDeTeste === true && config.portas.placaDeTeste && { IM_PLACA_DE_TESTE: String(config.portas.placaDeTeste) }),
       },
     },
     {

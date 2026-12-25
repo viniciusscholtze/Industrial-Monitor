@@ -15,10 +15,10 @@ export function criarSensores({ banco, cadastro, publicar, agora = () => new Dat
     daMaquina: banco.prepare("SELECT * FROM fontes_sinal WHERE maquina_id = ? AND origem = 'real'"),
     porIdentificador: banco.prepare("SELECT * FROM fontes_sinal WHERE identificador = ? AND origem = 'real'"),
     inserir: banco.prepare(`
-      INSERT INTO fontes_sinal (maquina_id, identificador, origem, protocolo, conexao, modulo_contador, limite_unidades_minuto, silencio_segundos, ativa, contando)
-      VALUES (@maquinaId, @identificador, 'real', @protocolo, @conexao, @moduloContador, @limite, @silencio, @ativa, 0)`),
+      INSERT INTO fontes_sinal (maquina_id, identificador, origem, protocolo, conexao, modulo_contador, zera_ao_reiniciar, limite_unidades_minuto, silencio_segundos, ativa, contando)
+      VALUES (@maquinaId, @identificador, 'real', @protocolo, @conexao, @moduloContador, @zeraAoReiniciar, @limite, @silencio, @ativa, 0)`),
     alterar: banco.prepare(`
-      UPDATE fontes_sinal SET protocolo = @protocolo, conexao = @conexao, modulo_contador = @moduloContador, limite_unidades_minuto = @limite,
+      UPDATE fontes_sinal SET protocolo = @protocolo, conexao = @conexao, modulo_contador = @moduloContador, zera_ao_reiniciar = @zeraAoReiniciar, limite_unidades_minuto = @limite,
         silencio_segundos = @silencio, ativa = @ativa, contando = @contando WHERE id = @id`),
     contar: banco.prepare('UPDATE fontes_sinal SET contando = ? WHERE id = ?'),
     // Sem referência, a próxima leitura vira o novo ponto de partida.
@@ -63,9 +63,11 @@ export function criarSensores({ banco, cadastro, publicar, agora = () => new Dat
     if (!c) return;
     const guardada = c.ultima_leitura && JSON.parse(c.ultima_leitura);
     const anterior = guardada && { ...guardada, horario: new Date(guardada.horario) };
+    // Mensagem atrasada, de antes de o módulo reiniciar.
+    if (anterior && leitura.inicializacao !== anterior.inicializacao && leitura.horario < anterior.horario) return;
     // A mesma conta da produção oficial, para a conferência valer para ela.
     const { situacao, incremento, aviso } = avaliarLeitura(anterior, leitura, {
-      moduloContador: fonte.modulo_contador, zeraAoReiniciar: false,
+      moduloContador: fonte.modulo_contador, zeraAoReiniciar: fonte.zera_ao_reiniciar === 1,
       limiteUnidadesMinuto: fonte.limite_unidades_minuto, silencioSegundos: fonte.silencio_segundos,
     });
     if (situacao === 'repetida') return;
@@ -91,6 +93,7 @@ export function criarSensores({ banco, cadastro, publicar, agora = () => new Dat
       const leitorAtivo = agora().getTime() - leitorEm <= VALIDADE_MS;
       return {
         leitorAtivo,
+        portas: (leitorAtivo && leitor.portas) || [],
         maquinas: cadastro.maquinasAtivas().map((m) => {
           const base = { codigo: m.codigo, nome: m.nome, unidade: m.unidade_plural };
           const fonte = sql.daMaquina.get(m.id);
@@ -109,14 +112,16 @@ export function criarSensores({ banco, cadastro, publicar, agora = () => new Dat
     salvar(dados, usuario) {
       banco.transaction(() => {
         const maquina = cadastro.exigirMaquina(dados.maquina);
-        const { conexao, moduloContador } = validarConexao(dados.protocolo, dados.conexao);
+        const { conexao, moduloContador, zeraAoReiniciar } = validarConexao(dados.protocolo, dados.conexao);
         const limite = numeroOuNulo(dados.limite, 'Velocidade máxima');
         if (limite === null) throw new ErroDeUso('Informe a velocidade máxima: sem ela, uma leitura errada poderia somar produção que não existiu');
         const nova = {
-          protocolo: dados.protocolo, conexao: JSON.stringify(conexao), moduloContador, limite,
+          protocolo: dados.protocolo, conexao: JSON.stringify(conexao), moduloContador, zeraAoReiniciar: Number(zeraAoReiniciar), limite,
           silencio: numeroOuNulo(dados.silencio, 'Segundos sem leitura', { maximo: 3600 }) ?? 30, ativa: Number(dados.ativa !== false),
         };
         const atual = sql.daMaquina.get(maquina.id);
+        const repetida = nova.ativa && sql.todas.all().find((f) => f.ativa === 1 && f.maquina_id !== maquina.id && f.protocolo === nova.protocolo && f.conexao === nova.conexao);
+        if (repetida) throw new ErroDeUso(`Este sinal já está ligado à ${repetida.codigo}`);
         if (!atual) sql.inserir.run({ ...nova, maquinaId: maquina.id, identificador: `real-${maquina.codigo.toLowerCase()}` });
         else {
           const mesmaLigacao = atual.conexao === nova.conexao && atual.protocolo === nova.protocolo;

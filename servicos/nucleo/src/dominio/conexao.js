@@ -46,12 +46,19 @@ const PROTOCOLOS = {
       modulo: c.modulo === null || c.modulo === undefined ? null : inteiro(c.modulo, 'Valores do contador', 2, Number.MAX_SAFE_INTEGER),
     };
   },
+  // porta null: usar a única placa Arduino ligada, em qualquer entrada USB do computador.
+  usb: (c) => {
+    if (c.porta && (typeof c.porta !== 'string' || !/^COM\d{1,3}$/i.test(c.porta))) throw new ErroDeUso('Porta USB: opção inválida');
+    return { porta: c.porta ? c.porta.toUpperCase() : null, entrada: inteiro(c.entrada, 'Entrada da placa', 1, 2) };
+  },
 };
 
-/** Confere os dados de ligação e devolve só os campos conhecidos, mais o limite do contador. */
+/** Confere os dados de ligação e devolve só os campos conhecidos, mais o comportamento do contador. */
 export function validarConexao(protocolo, dados) {
-  if (!Object.hasOwn(PROTOCOLOS, protocolo ?? '')) throw new ErroDeUso('Escolha Modbus TCP ou MQTT');
+  if (!Object.hasOwn(PROTOCOLOS, protocolo ?? '')) throw new ErroDeUso('Escolha Arduino por USB, Modbus TCP ou MQTT');
   if (dados === null || typeof dados !== 'object') throw new ErroDeUso('Informe os dados de ligação');
   const conexao = PROTOCOLOS[protocolo](dados);
-  return { conexao, moduloContador: protocolo === 'modbus' ? FORMATOS[conexao.formato] : conexao.modulo };
+  const moduloContador = { modbus: FORMATOS[conexao.formato], mqtt: conexao.modulo, usb: FORMATOS.uint32 }[protocolo];
+  // A placa Arduino recomeça do zero ao ligar e informa cada partida, então o que contou desde então é somado inteiro.
+  return { conexao, moduloContador, zeraAoReiniciar: protocolo === 'usb' };
 }

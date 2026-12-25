@@ -103,12 +103,33 @@ function tabelaConferencias(m) {
       criar('td', {}, [c.observacoes, c.configuracaoAtual ? '' : 'Feita com outra ligação'].filter(Boolean).join('. ')))))));
 }
 
+/** Placas podem ser ligadas com a tela aberta: atualiza a lista sem mexer na escolha. */
+function atualizarPortas() {
+  const s = $('#porta-usb');
+  if (!s) return;
+  const escolhida = s.value || s.dataset.salva;
+  const lista = dados.portas.map((p) => [p.caminho, p.nome]);
+  if (s.dataset.salva && !lista.some(([c]) => c === s.dataset.salva)) lista.push([s.dataset.salva, `${s.dataset.salva} (desligada)`]);
+  const chave = JSON.stringify(lista);
+  if (s.dataset.lista === chave) return;
+  const primeira = s.dataset.lista === undefined;
+  const valor = primeira ? escolhida : s.value;
+  s.dataset.lista = chave;
+  s.replaceChildren(...[['', 'Encontrar a placa sozinho'], ...lista].map(([value, texto]) => criar('option', { value }, texto)));
+  s.value = valor;
+  if (s.selectedIndex < 0) s.value = '';
+}
+
 function formularioLigacao(m) {
   const s = m.sensor;
   const c = s?.conexao ?? {};
   const modbus = s?.protocolo === 'modbus' ? c : {};
   const daMqtt = s?.protocolo === 'mqtt' ? c : {};
-  const protocolo = opcoes([['modbus', 'Modbus TCP'], ['mqtt', 'MQTT']], s?.protocolo);
+  const daUsb = s?.protocolo === 'usb' ? c : {};
+  const portaUsb = criar('select', { id: 'porta-usb' });
+  portaUsb.dataset.salva = daUsb.porta ?? '';
+  const entradaUsb = opcoes([['1', 'Entrada 1 (pino 2)'], ['2', 'Entrada 2 (pino 3)']], String(daUsb.entrada ?? (m.codigo === 'M02' ? 2 : 1)));
+  const protocolo = opcoes([['usb', 'Arduino por USB'], ['modbus', 'Modbus TCP'], ['mqtt', 'MQTT']], s?.protocolo);
   const e = {
     endereco: criar('input', { value: modbus.endereco ?? '', required: true, placeholder: '192.168.0.50' }), porta: inteiro(modbus.porta ?? 502, 1, 65535), unidade: inteiro(modbus.unidade ?? 1, 0, 255),
     tabela: opcoes([['entrada', 'Entrada (função 4)'], ['retencao', 'Retenção (função 3)']], modbus.tabela), registrador: inteiro(modbus.registrador, 0, 65535),
@@ -126,6 +147,9 @@ function formularioLigacao(m) {
   const [rotuloAtiva, ativa] = caixa('Ler este sensor', s?.ativa ?? true);
   const posicao = campo('Posição do sinal', e.ligadaPosicao);
   const partes = {
+    usb: criar('fieldset', { style: 'border:0;padding:0;margin:0' },
+      criar('div', { className: 'linha' }, campo('Placa', portaUsb, 'largo'), campo('Onde o sensor está ligado', entradaUsb)),
+      criar('p', { className: 'nota' }, 'A placa precisa estar com o programa contador gravado. Com placa Uno ou Nano, escolha a porta na lista.')),
     modbus: criar('fieldset', { style: 'border:0;padding:0;margin:0' },
       criar('div', { className: 'linha' }, campo('Endereço do módulo na rede', e.endereco), campo('Porta', e.porta), campo('Identificação (Unit ID)', e.unidade)),
       criar('div', { className: 'linha' }, campo('Tipo de registrador', e.tabela), campo('Registrador (a partir de 0)', e.registrador), campo('Formato do contador', e.formato)),
@@ -142,7 +166,7 @@ function formularioLigacao(m) {
   protocolo.addEventListener('change', ajustar);
   e.ligadaTabela.addEventListener('change', ajustar);
   ajustar();
-  const ler = () => (protocolo.value === 'modbus' ? {
+  const ler = () => (protocolo.value === 'usb' ? { porta: portaUsb.value || null, entrada: Number(entradaUsb.value) } : protocolo.value === 'modbus' ? {
     endereco: e.endereco.value, porta: e.porta.valueAsNumber, unidade: e.unidade.valueAsNumber, tabela: e.tabela.value, registrador: e.registrador.valueAsNumber, formato: e.formato.value,
     ligada: e.ligadaTabela.value ? { tabela: e.ligadaTabela.value, posicao: e.ligadaPosicao.valueAsNumber, invertido: invertido.checked } : null,
   } : { topico: q.topico.value, campoContador: q.campoContador.value, campoLigada: q.campoLigada.value, modulo: q.modulo.value === '' ? null : q.modulo.valueAsNumber });
@@ -150,8 +174,8 @@ function formularioLigacao(m) {
     if (s?.contando && !confirm('Se a ligação mudar, a contagem desta máquina será desligada até uma nova conferência. Continuar?')) return;
     enviar('/api/sensores', { maquina: m.codigo, protocolo: protocolo.value, conexao: ler(), limite: limite.valueAsNumber, silencio: silencio.valueAsNumber, ativa: ativa.checked }, 'Ligação salva.');
   }, criar('h2', {}, 'Ligação'),
-  criar('p', { className: 'nota' }, 'Os dados estão no manual do módulo. O sistema apenas lê; ele não envia comandos ao módulo nem à máquina.'),
-  criar('div', { className: 'linha' }, campo('Comunicação', protocolo)), partes.modbus, partes.mqtt,
+  criar('p', { className: 'nota' }, 'O sistema apenas lê; ele não envia comandos à placa, ao módulo nem à máquina.'),
+  criar('div', { className: 'linha' }, campo('Comunicação', protocolo)), partes.usb, partes.modbus, partes.mqtt,
   criar('div', { className: 'linha' }, campo(`Velocidade máxima (${m.unidade} por minuto)`, limite), campo('Segundos sem leitura até "Sem comunicação"', silencio)),
   criar('p', { className: 'nota' }, 'Velocidade máxima: a maior que a máquina consegue atingir, com folga. Aumentos acima dela são tratados como erro de leitura e não são somados.'),
   criar('div', { className: 'linha' }, rotuloAtiva, criar('button', { className: 'principal' }, 'Salvar ligação')));
@@ -171,6 +195,7 @@ function mostrar() {
     $('#conferencia').replaceChildren(...(m.sensor ? [formularioConferencia(m), tabelaConferencias(m)].filter(Boolean) : []));
     $('#ligacao').replaceChildren(formularioLigacao(m));
   }
+  atualizarPortas();
   if (m.conferencia) $('#contado').textContent = numero.format(m.conferencia.sistema);
 }
 

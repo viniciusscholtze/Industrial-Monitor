@@ -1,7 +1,7 @@
 import { criarClienteModbus, lerContador } from './clienteModbus.js';
 
 /** Lê os sensores cadastrados e entrega o contador acumulado de cada um. Não conta nem interpreta produção. */
-export function criarLeitor({ sessao, publicar, assinar, intervaloMs = 1000, agora = () => new Date() }) {
+export function criarLeitor({ sessao, publicar, assinar, placasUsb = null, intervaloMs = 1000, agora = () => new Date() }) {
   let fontes = [];
   let configuracao = '';
   const clientes = new Map();
@@ -9,10 +9,10 @@ export function criarLeitor({ sessao, publicar, assinar, intervaloMs = 1000, ago
   let sequencia = 0;
   let temporizador = null;
 
-  function entregar({ fonte, maquina }, contador, funcionando) {
+  /** origem: identificação da leitura, quando o próprio módulo a fornece. */
+  function entregar({ fonte, maquina }, contador, funcionando, origem = { inicializacao: sessao, sequencia: sequencia++, horario: agora() }) {
     situacao.set(fonte, { erro: null });
-    publicar(`im/v1/real/${maquina}/bruto`, { fonte, inicializacao: sessao, sequencia, contador, funcionando, horario: agora().toISOString() });
-    sequencia += 1;
+    publicar(`im/v1/real/${maquina}/bruto`, { fonte, ...origem, contador, funcionando, horario: origem.horario.toISOString() });
   }
   const falhar = ({ fonte }, erro) => situacao.set(fonte, { erro: erro.message });
 
@@ -25,13 +25,30 @@ export function criarLeitor({ sessao, publicar, assinar, intervaloMs = 1000, ago
     if (fontes.includes(f)) entregar(f, contador, funcionando);
   }
 
+  async function lerPlacas() {
+    if (!placasUsb) return;
+    const porUsb = fontes.filter((f) => f.protocolo === 'usb');
+    try { await placasUsb.preparar(porUsb.map((f) => f.conexao.porta)); } catch (erro) { for (const f of porUsb) falhar(f, new Error(`falha ao procurar as portas USB (${erro.message})`)); return; }
+    for (const f of porUsb.filter((x) => fontes.includes(x))) {
+      try {
+        const leitura = placasUsb.ler(f.conexao);
+        // A placa identifica cada linha: a mesma leitura não é entregue duas vezes.
+        const chave = leitura && `${leitura.inicializacao}/${leitura.sequencia}`;
+        if (!leitura || chave === f.entregue) continue;
+        f.entregue = chave;
+        const { contador, ...origem } = leitura;
+        entregar(f, contador, null, origem);
+      } catch (erro) { falhar(f, erro); }
+    }
+  }
+
   /** Lê todos os módulos uma vez. Um módulo lento ou desligado não atrasa os outros. */
   async function lerTodos() {
-    await Promise.all(fontes.filter((f) => f.protocolo === 'modbus').map(async (f) => {
+    await Promise.all([lerPlacas(), ...fontes.filter((f) => f.protocolo === 'modbus').map(async (f) => {
       if (f.ocupada) return;
       f.ocupada = true;
       try { await lerModbus(f); } catch (erro) { if (fontes.includes(f)) falhar(f, erro); } finally { f.ocupada = false; }
-    }));
+    })]);
   }
 
   const valorDe = (mensagem, caminho) => caminho.split('.').reduce((v, chave) => (v !== null && typeof v === 'object' && Object.hasOwn(v, chave) ? v[chave] : undefined), mensagem);
@@ -54,7 +71,7 @@ export function criarLeitor({ sessao, publicar, assinar, intervaloMs = 1000, ago
       fontes = lista.map((f) => ({ ...f, ocupada: false }));
       for (const { protocolo, conexao: { endereco, porta, topico } } of fontes) {
         if (protocolo === 'mqtt') assinar(topico);
-        else if (!clientes.has(`${endereco}:${porta}`)) clientes.set(`${endereco}:${porta}`, criarClienteModbus({ endereco, porta }));
+        else if (protocolo === 'modbus' && !clientes.has(`${endereco}:${porta}`)) clientes.set(`${endereco}:${porta}`, criarClienteModbus({ endereco, porta }));
       }
     },
     lerTodos,
@@ -71,8 +88,8 @@ export function criarLeitor({ sessao, publicar, assinar, intervaloMs = 1000, ago
         } catch (erro) { falhar(f, erro); }
       }
     },
-    estado: () => ({ fontes: Object.fromEntries(situacao) }),
+    estado: () => ({ fontes: Object.fromEntries(situacao), portas: placasUsb?.portas() ?? [] }),
     iniciar() { temporizador = setInterval(lerTodos, intervaloMs); },
-    encerrar() { clearInterval(temporizador); for (const c of clientes.values()) c.encerrar(); },
+    encerrar() { clearInterval(temporizador); for (const c of clientes.values()) c.encerrar(); placasUsb?.encerrar(); },
   };
 }

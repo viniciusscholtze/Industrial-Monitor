@@ -1,6 +1,6 @@
 {
   "name": "industrial-monitor",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "description": "Monitoramento local de produtividade de máquinas industriais",
   "type": "module",
@@ -21,6 +21,7 @@
     "better-sqlite3": "13.2.0",
     "exceljs": "4.4.0",
     "mqtt": "5.18.1",
-    "node-red": "5.0.12"
+    "node-red": "5.0.12",
+    "serialport": "13.0.0"
   }
 }

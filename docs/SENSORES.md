@@ -6,6 +6,8 @@ O sistema só lê sinais. Ele não envia comandos ao módulo nem à máquina, e 
 sensor → módulo contador → rede → leitor → Mosquitto → Node-RED → contagem
 ```
 
+**Vai usar Arduino?** Siga [Arduino por USB](ARDUINO.md) para as peças e a ligação, e volte aqui para a conferência (item 3). Os itens 1 e 2 tratam de módulos industriais.
+
 ## 1. Antes de comprar
 
 Levante em cada máquina:

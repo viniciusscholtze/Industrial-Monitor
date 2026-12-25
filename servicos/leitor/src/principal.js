@@ -2,10 +2,12 @@ import mqtt from 'mqtt';
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import { criarLeitor } from './leitor.js';
+import { criarPlacasUsb } from './placasUsb.js';
+import { placaDeTeste, portasDoComputador } from './portaSerial.js';
 
 const TOPICO_FONTES = 'im/v1/aquisicao/fontes';
 const INTERVALO_ESTADO_MS = 2000;
-const { IM_MQTT_URL, IM_MQTT_USUARIO, IM_MQTT_SENHA, IM_PORTA, IM_ENDERECO } = process.env;
+const { IM_MQTT_URL, IM_MQTT_USUARIO, IM_MQTT_SENHA, IM_PORTA, IM_ENDERECO, IM_PLACA_DE_TESTE } = process.env;
 
 const cliente = mqtt.connect(IM_MQTT_URL, { clientId: 'im-leitor', username: IM_MQTT_USUARIO, password: IM_MQTT_SENHA, clean: true, reconnectPeriod: 2000 });
 // Sem o Mosquitto, a leitura é descartada: o contador do módulo continua somando e a próxima traz tudo.
@@ -13,6 +15,7 @@ const publicar = (topico, conteudo, qos = 1) => { if (cliente.connected) cliente
 const topicos = new Set([TOPICO_FONTES]);
 const leitor = criarLeitor({
   sessao: randomBytes(6).toString('hex'), publicar,
+  placasUsb: criarPlacasUsb(IM_PLACA_DE_TESTE ? placaDeTeste(Number(IM_PLACA_DE_TESTE)) : portasDoComputador),
   assinar(topico) { topicos.add(topico); if (cliente.connected) cliente.subscribe(topico, { qos: 1 }); },
 });
 
