@@ -2,7 +2,7 @@
 
 Monitoramento local de produção e eficiência de máquinas industriais. O sistema apenas lê sinais; ele não controla as máquinas.
 
-**Situação:** Etapa 6 em andamento. O sistema está pronto para receber sensores por Arduino USB, Modbus TCP ou MQTT e foi testado com equipamentos simulados. **Nenhum sensor real foi ligado ainda.**
+**Situação:** Etapa 6 em andamento. O sistema está pronto para receber sensores por Arduino USB, Modbus TCP ou MQTT e foi testado com equipamentos simulados. **Nenhum sensor real foi ligado ainda.** Da Etapa 7, a cópia de segurança diária e a recuperação já funcionam.
 
 Depois de iniciar, abra no navegador:
 
@@ -29,6 +29,7 @@ Depois de iniciar, abra no navegador:
 - [Metas, paradas e eficiência](docs/EFICIENCIA.md)
 - [Relatórios](docs/RELATORIOS.md)
 - [Arduino por USB: peças, ligação e programa](docs/ARDUINO.md)
+- [Cópias de segurança e recuperação](docs/COPIAS.md)
 - [Sensores: compra, ligação e conferência](docs/SENSORES.md)
 - [Simulador e contagem](docs/SIMULADOR.md)
 - [Planejamento técnico](docs/PLANEJAMENTO.md)

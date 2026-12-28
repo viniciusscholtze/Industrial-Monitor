@@ -29,6 +29,7 @@ export function descreverServicos(s) {
       executavel: node, argumentos: [caminho('servicos', 'nucleo', 'src', 'principal.js')],
       ambiente: {
         IM_BANCO: caminho('dados', 'sqlite', 'industrial-monitor.db'),
+        IM_COPIAS: caminho('dados', 'copias'), IM_COPIAR: caminho('scripts', 'copiar.js'),
         IM_ENDERECO: endereco, IM_PORTA: String(portas.nucleo), IM_CHAVE_INTERNA: s.chaveInterna,
         IM_ADMIN_SENHA: s.adminSenha,
         IM_MQTT_URL: mqttUrl, IM_MQTT_USUARIO: 'nucleo', IM_MQTT_SENHA: s.mqttNucleo,

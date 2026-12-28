@@ -56,6 +56,11 @@ const testes = {
     const codigos = (await json(`${url('nucleo')}/api/maquinas`)).map((m) => m.codigo);
     exigir(codigos.includes('M01') && codigos.includes('M02'), `encontradas: ${codigos}`);
   },
+  'Cópia de segurança em dia': async () => {
+    const { ultima, erro } = await json(`${url('nucleo')}/api/copia`);
+    exigir(!erro, erro);
+    exigir(ultima && Date.now() - new Date(ultima) < 2 * 86_400_000, 'faça uma agora com FazerCopia.cmd');
+  },
   'InfluxDB grava dados': async () => {
     const r = await gravarInflux(s.influxGravacao);
     exigir(r.status === 204, `${r.status} ${await r.text()}`);

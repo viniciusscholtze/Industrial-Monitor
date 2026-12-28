@@ -67,7 +67,7 @@ As portas são definidas em `config/padrao.json`. Execute `Configurar.cmd` depoi
 | "a porta ... está em uso" | Feche o outro programa ou mude a porta |
 | "não respondeu a tempo" | Feche programas para liberar memória e tente de novo. A primeira abertura do Grafana é mais lenta |
 
-Os registros ficam em `dados/registros`; os do Mosquitto, em `dados/mosquitto/mosquitto.log`. Os dados ficam em `dados` e ainda **não têm backup automático**, previsto para a Etapa 7.
+Os registros ficam em `dados/registros`; os do Mosquitto, em `dados/mosquitto/mosquitto.log`. Os dados ficam em `dados` e são copiados todo dia: veja [Cópias de segurança](COPIAS.md).
 
 ## Testes
 

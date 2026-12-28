@@ -10,6 +10,7 @@
     "grafana": 3010
   },
   "mosquitto": { "pasta": "C:\\Program Files\\mosquitto", "enderecoNaRede": null },
+  "copiaExterna": null,
   "influxdb": {
     "organizacao": "industrial-monitor",
     "repositorios": { "real": "producao_real", "demo": "producao_demo", "diagnostico": "diagnostico" }

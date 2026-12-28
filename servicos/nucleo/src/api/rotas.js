@@ -7,7 +7,7 @@ const DIA_MS = 86_400_000;
 const DIAS_VISIVEIS = 7;
 
 /** Liga os endereços da API às operações do sistema. */
-export function criarRotas({ mqttConectado, influx, listarMaquinas, acompanhamento, simulacao, sensores, cadastro, indicadores, ocorrenciasOperador, gerarRelatorio, enderecoLocal }) {
+export function criarRotas({ mqttConectado, influx, listarMaquinas, acompanhamento, simulacao, sensores, cadastro, indicadores, ocorrenciasOperador, agenda, gerarRelatorio, enderecoLocal }) {
   const origemDe = (valor) => {
     const origem = valor ?? 'real';
     if (!['real', 'demo'].includes(origem)) throw new ErroDeUso('origem deve ser real ou demo');
@@ -37,6 +37,7 @@ export function criarRotas({ mqttConectado, influx, listarMaquinas, acompanhamen
       'GET /api/relatorio': ({ parametros }) => gerarRelatorio(lerFiltros(parametros)),
       'GET /api/relatorio/arquivo': exportarRelatorio,
       'GET /api/saude': () => ({ situacao: 'ok', mqtt: mqttConectado() ? 'conectado' : 'desconectado', filaInflux: influx.pendentes() }),
+      'GET /api/copia': agenda.situacao,
       'GET /api/maquinas': listarMaquinas,
       'GET /api/producao': ({ parametros }) => acompanhamento.painel(origemDe(parametros.get('origem'))),
       'GET /api/simulacao': simulacao.situacao,
