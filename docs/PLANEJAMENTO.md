@@ -222,7 +222,7 @@ A leitura, o novo total e a fila do InfluxDB são gravados **em uma única trans
 
 ## 8. Segurança e recuperação
 
-- Acesso apenas pelo próprio computador no início. O acesso pela rede será uma opção posterior, com senha.
+- Acesso apenas pelo próprio computador. Pela rede, só a [tela da televisão](TELEVISAO.md) pode ser liberada: é somente leitura, sem senha e vem desligada.
 - Perfis de operador e administrador.
 - Senhas geradas na instalação e guardadas fora do Git.
 - Backup diário do SQLite e do InfluxDB, com verificação e cópia opcional em outro disco. Backup no mesmo disco não protege contra defeito do disco.

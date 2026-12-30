@@ -9,6 +9,7 @@ Depois de iniciar, abra no navegador:
 | Tela | Endereço |
 |---|---|
 | Painel das máquinas | http://127.0.0.1:8080/painel |
+| Televisão | http://127.0.0.1:8080/tv |
 | Painel de demonstração | http://127.0.0.1:8080/painel-demo |
 | Paradas e refugos | http://127.0.0.1:8080/operador |
 | Relatórios | http://127.0.0.1:8080/relatorios |
@@ -27,6 +28,7 @@ Depois de iniciar, abra no navegador:
 - [Manual do dia a dia](docs/MANUAL.md)
 - [Instalação e solução de problemas](docs/INSTALACAO.md)
 - [Painéis](docs/PAINEIS.md)
+- [Mostrar na televisão](docs/TELEVISAO.md)
 - [Metas, paradas e eficiência](docs/EFICIENCIA.md)
 - [Relatórios](docs/RELATORIOS.md)
 - [Arduino por USB: peças, ligação e programa](docs/ARDUINO.md)

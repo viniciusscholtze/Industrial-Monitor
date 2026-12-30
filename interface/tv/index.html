@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Televisão – Industrial Monitor</title>
+<link rel="stylesheet" href="/comum/estilo.css">
+<style>
+  /* Tudo é medido pela tela, para ser lido de longe em qualquer televisão. */
+  body { --u: min(1vw, 1.78vh); background: #10171e; color: #f2f5f7; min-height: 100vh; display: flex; flex-direction: column; font-size: max(14px, calc(1.5 * var(--u))); cursor: default; }
+  .faixa { font-size: calc(1.8 * var(--u)); position: static; }
+  .faixa.erro { background: #b3261e; color: #fff; }
+  .barra { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: calc(1 * var(--u)) calc(2 * var(--u)) 0; font-size: max(16px, calc(1.8 * var(--u))); }
+  .barra button { background: transparent; color: #c3ccd4; border-color: #5b6975; }
+  .barra button:hover:enabled { background: #26323d; }
+  #relogio { font-variant-numeric: tabular-nums; font-weight: 600; }
+  #maquinas { flex: 1; display: grid; gap: calc(1.4 * var(--u)); padding: calc(1.2 * var(--u)) calc(2 * var(--u)) calc(2 * var(--u)); grid-template-columns: repeat(var(--colunas, 2), minmax(0, 1fr)); }
+  /* Com mais fileiras, tudo encolhe junto: numa televisão ninguém rola a página. */
+  .maquina { --u: calc(min(1vw, 1.78vh) * var(--escala, 1)); font-size: max(12px, calc(1.5 * var(--u))); background: #1b252f; border-radius: calc(1 * var(--u)); display: flex; flex-direction: column; overflow: hidden; }
+  .maquina h2 { font-size: calc(2.05 * var(--u)); padding: calc(1 * var(--u)) calc(1.4 * var(--u)) calc(.8 * var(--u)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .situacao { font-size: calc(2.6 * var(--u)); font-weight: 700; text-align: center; padding: calc(.7 * var(--u)); }
+  .hoje { flex: 1; display: flex; flex-direction: column; justify-content: center; text-align: center; padding: calc(1 * var(--u)); }
+  .hoje strong { font-size: calc(var(--digitos, 9) * var(--u)); line-height: 1; font-variant-numeric: tabular-nums; }
+  .hoje span, .rotulo { color: #aab6c1; }
+  .hoje span { font-size: calc(2 * var(--u)); }
+  .meta { padding: 0 calc(1.6 * var(--u)); font-size: calc(1.8 * var(--u)); }
+  .trilho { height: calc(1.2 * var(--u)); background: #33414e; border-radius: 99px; overflow: hidden; margin: calc(.5 * var(--u)) 0; }
+  .trilho div { height: 100%; background: #6db3f2; }
+  .numeros { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(.8 * var(--u)); padding: calc(1.2 * var(--u)) calc(1.6 * var(--u)); text-align: center; }
+  .numeros strong { display: block; font-size: calc(2.8 * var(--u)); line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .desatualizado #maquinas { opacity: .35; filter: grayscale(1); }
+  @media (max-width: 760px) { body, .maquina { --u: 2vw; } #maquinas { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body data-sem-menu>
+<div class="faixa" id="demo" hidden>DADOS DE DEMONSTRAÇÃO: esta produção é simulada, não vem das máquinas</div>
+<div class="faixa erro" id="erro" role="alert" hidden></div>
+<div class="barra"><span id="relogio"></span><button id="cheia">Tela cheia</button></div>
+<main id="maquinas" style="max-width: none; width: 100%"></main>
+<script src="/comum/comum.js"></script>
+<script>
+const INTERVALO_MS = 5000;
+// As mesmas situações e cores do painel, com o texto escuro onde o fundo é claro.
+const SITUACOES = {
+  desligada: ['Desligada', '#5b6975', '#fff'], ligada_sem_produzir: ['Ligada sem produzir', '#f2a600', '#2a1f00'], produzindo: ['Produzindo', '#1d7a3e', '#fff'],
+  sem_producao: ['Sem produção', '#f2a600', '#2a1f00'], sem_comunicacao: ['Sem comunicação', '#6b3fa0', '#fff'], sem_sensor: ['Sem sensor instalado', '#33414e', '#fff'],
+  aguardando_inicio: ['Aguardando início', '#1f66b8', '#fff'],
+};
+const demo = new URLSearchParams(location.search).get('origem') === 'demo';
+const porcento = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 0 });
+const percentual = (valor) => (valor === null || valor === undefined ? '–' : porcento.format(valor));
+let ultimaResposta = null;
+
+function cartao(m) {
+  const [texto, fundo, cor] = SITUACOES[m.estado] ?? [m.estado, '#33414e', '#fff'];
+  const semMedicao = m.estado === 'sem_sensor' && m.hoje === 0;
+  const hoje = semMedicao ? '–' : numero.format(m.hoje);
+  const { dia } = m.metas;
+  const indicadores = m.turno ?? m.dia;
+  const valor = (rotulo, conteudo) => criar('div', {}, criar('strong', {}, conteudo), criar('span', { className: 'rotulo' }, rotulo));
+  const quadro = criar('section', { className: 'maquina' },
+    criar('h2', {}, `${m.codigo} · ${m.nome}`),
+    criar('div', { className: 'situacao', style: `background:${fundo};color:${cor}` }, texto),
+    criar('div', { className: 'hoje' }, criar('strong', {}, hoje), criar('span', {}, `${m.unidade} hoje`)),
+    criar('div', { className: 'meta' }, ...(dia ? [
+      criar('div', {}, `${percentual(dia.percentual)} da meta de ${numero.format(dia.meta)}`),
+      criar('div', { className: 'trilho' }, criar('div', { style: `width:${Math.min(100, dia.percentual * 100)}%` })),
+    ] : [criar('div', { className: 'rotulo' }, 'Meta do dia não cadastrada')])),
+    criar('div', { className: 'numeros' }, valor('na última hora', semMedicao ? '–' : numero.format(m.ultimaHora)),
+      valor('no último minuto', semMedicao || m.estado === 'sem_comunicacao' ? '–' : numero.format(m.ultimoMinuto)), valor(m.turno ? 'OEE do turno' : 'OEE do dia', percentual(indicadores.oee.valor))));
+  // Números grandes de muitos dígitos diminuem para caber.
+  quadro.style.setProperty('--digitos', Math.min(9, 85 / colunas / escala / Math.max(4, hoje.length)).toFixed(1));
+  return quadro;
+}
+
+let colunas = 2;
+let escala = 1;
+async function atualizar() {
+  try {
+    const r = await fetch(`/api/producao${demo ? '?origem=demo' : ''}`, { signal: AbortSignal.timeout(INTERVALO_MS - 500) });
+    if (!r.ok) throw new Error(String(r.status));
+    const maquinas = await r.json();
+    colunas = maquinas.length <= 1 ? 1 : maquinas.length <= 4 ? 2 : 3;
+    const fileiras = Math.ceil(maquinas.length / colunas);
+    escala = fileiras > 1 ? 1.2 / fileiras : 1;
+    $('#maquinas').style.setProperty('--colunas', colunas);
+    $('#maquinas').style.setProperty('--escala', escala);
+    $('#maquinas').replaceChildren(...(maquinas.length ? maquinas.map(cartao) : [criar('p', {}, 'Nenhuma máquina ativa.')]));
+    ultimaResposta = new Date();
+    mostrarFalha(false);
+  } catch { mostrarFalha(true); }
+}
+/** Número velho nunca pode parecer atual. */
+function mostrarFalha(falhou) {
+  document.body.classList.toggle('desatualizado', falhou);
+  $('#erro').hidden = !falhou;
+  $('#erro').textContent = ultimaResposta
+    ? `SEM RESPOSTA DO SISTEMA. Os números são das ${ultimaResposta.toLocaleTimeString('pt-BR')}`
+    : 'SEM RESPOSTA DO SISTEMA. Tentando de novo...';
+}
+function relogio() { $('#relogio').textContent = new Date().toLocaleString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', hour: '2-digit', minute: '2-digit' }); }
+
+$('#demo').hidden = !demo;
+$('#cheia').addEventListener('click', () => document.documentElement.requestFullscreen?.());
+document.addEventListener('fullscreenchange', () => { $('#cheia').hidden = Boolean(document.fullscreenElement); });
+// Evita que a tela apague, quando o navegador permite.
+const manterLigada = () => navigator.wakeLock?.request('screen').catch(() => {});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) manterLigada(); });
+manterLigada();
+relogio(); setInterval(relogio, 1000);
+(async () => { for (;;) { await atualizar(); await new Promise((r) => setTimeout(r, INTERVALO_MS)); } })();
+</script>
+</body>
+</html>

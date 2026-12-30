@@ -62,7 +62,8 @@ function comSenha(carregar) {
 }
 
 (function montarMenu() {
-  const itens = [['/', 'Início'], ['/painel', 'Painel'], ['/operador', 'Operador'], ['/relatorios', 'Relatórios'], ['/configuracao', 'Configuração'], ['/sensores', 'Sensores'], ['/simulador', 'Simulador']];
+  if ('semMenu' in document.body.dataset) return;
+  const itens = [['/', 'Início'], ['/painel', 'Painel'], ['/tv', 'Televisão'], ['/operador', 'Operador'], ['/relatorios', 'Relatórios'], ['/configuracao', 'Configuração'], ['/sensores', 'Sensores'], ['/simulador', 'Simulador']];
   document.body.prepend(criar('nav', { ariaLabel: 'Menu principal' }, criar('strong', {}, 'Industrial Monitor'),
     ...itens.map(([href, texto]) => {
       const link = criar('a', { href }, texto);

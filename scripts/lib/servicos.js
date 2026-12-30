@@ -35,6 +35,7 @@ export function descreverServicos(s) {
         IM_MQTT_URL: mqttUrl, IM_MQTT_USUARIO: 'nucleo', IM_MQTT_SENHA: s.mqttNucleo,
         IM_INFLUX_URL: url('influxdb'), IM_INFLUX_ORG: config.influxdb.organizacao, IM_INFLUX_GRAVACAO: s.influxGravacao,
         IM_GRAFANA_URL: url('grafana'),
+        ...(config.tvNaRede && { IM_TV_NA_REDE: String(config.tvNaRede), IM_TV_ENDERECO: config.instalacaoDeTeste === true ? endereco : '0.0.0.0' }),
         IM_INFLUX_REAL: config.influxdb.repositorios.real, IM_INFLUX_DEMO: config.influxdb.repositorios.demo,
       },
       encerramento: { endereco: `${url('nucleo')}/interno/encerrar`, chave: s.chaveInterna },

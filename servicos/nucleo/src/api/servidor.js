@@ -11,6 +11,7 @@ export class Arquivo {
 const HTML = 'text/html; charset=utf-8';
 const ARQUIVOS = {
   '/': ['inicio/index.html', HTML],
+  '/tv': ['tv/index.html', HTML],
   '/simulador': ['simulador/index.html', HTML],
   '/operador': ['operador/index.html', HTML],
   '/configuracao': ['configuracao/index.html', HTML],

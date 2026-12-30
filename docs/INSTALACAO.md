@@ -55,7 +55,7 @@ O atalho guarda a pasta do projeto. Se ela mudar de lugar, ative de novo.
 | Operador, relatórios e simulador | http://127.0.0.1:8080 | não exige | não exige |
 | Núcleo | http://127.0.0.1:8080/api/saude | não exige | não exige |
 
-Os programas só aceitam acesso deste computador. Não compartilhe nem apague `config/segredos.json`: sem ele, perde-se o acesso administrativo ao InfluxDB.
+Os programas só aceitam acesso deste computador. A única exceção, desligada de fábrica, é a [tela da televisão](TELEVISAO.md). Não compartilhe nem apague `config/segredos.json`: sem ele, perde-se o acesso administrativo ao InfluxDB.
 
 As portas são definidas em `config/padrao.json`. Execute `Configurar.cmd` depois de alterá-las.
 

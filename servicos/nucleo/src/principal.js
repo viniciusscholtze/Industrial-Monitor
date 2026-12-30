@@ -5,6 +5,7 @@ import { criarAcompanhamento } from './acompanhamento.js';
 import { criarAcesso } from './api/acesso.js';
 import { criarRotas } from './api/rotas.js';
 import { criarServidor } from './api/servidor.js';
+import { criarTelaNaRede } from './api/telaNaRede.js';
 import { abrirBanco } from './armazenamento/banco.js';
 import { criarCadastro } from './armazenamento/cadastro.js';
 import { criarEnvioInflux } from './armazenamento/influx.js';
@@ -63,8 +64,9 @@ const mqtt = conectarMqtt({
   },
 });
 
+const pastaInterface = join(import.meta.dirname, '..', '..', '..', 'interface');
 const servidor = criarServidor({
-  pastaInterface: join(import.meta.dirname, '..', '..', '..', 'interface'),
+  pastaInterface,
   chaveInterna: env('IM_CHAVE_INTERNA'), aoEncerrar: encerrar,
   atalhos: {
     '/painel': `${env('IM_GRAFANA_URL')}/d/im-real-geral?kiosk`,
@@ -80,6 +82,10 @@ servidor.listen(Number(env('IM_PORTA')), env('IM_ENDERECO'), () => {
   registrarEvento('info', 'nucleo', 'Iniciado');
   console.log(`Núcleo em http://${env('IM_ENDERECO')}:${env('IM_PORTA')}`);
 });
+// Opcional: sem ela, ou se falhar, o resto continua igual.
+const telaNaRede = process.env.IM_TV_NA_REDE ? criarTelaNaRede({ pastaInterface, lerProducao: () => acompanhamento.painel('real') }) : null;
+telaNaRede?.on('error', (erro) => { registrarEvento('erro', 'nucleo', `A tela da televisão na rede não abriu: ${erro.message}`); console.error(erro.message); })
+  .listen(Number(process.env.IM_TV_NA_REDE), process.env.IM_TV_ENDERECO);
 influx.iniciar();
 setInterval(() => {
   try { acompanhamento.publicar(); } catch (erro) { console.error(erro); }
@@ -94,6 +100,7 @@ async function encerrar() {
   if (encerrando) return;
   encerrando = true;
   servidor.close();
+  telaNaRede?.close();
   await Promise.all([mqtt.encerrar(), influx.encerrar()]);
   registrarEvento('info', 'nucleo', 'Encerrado normalmente');
   banco.close();

@@ -1,9 +1,11 @@
 /** Comprova que os programas estão ativos e trocando dados entre si. */
 import { existsSync, readFileSync } from 'node:fs';
+import { networkInterfaces } from 'node:os';
 import mqtt from 'mqtt';
-import { caminho, config, lerSegredos, url } from './lib/ambiente.js';
+import { caminho, config, lerSegredos, respondeHttp, url } from './lib/ambiente.js';
 import { avisosDoComputador } from './lib/computador.js';
 import { descreverServicos } from './lib/servicos.js';
+import { REDE_LOCAL } from '../servicos/nucleo/src/api/telaNaRede.js';
 import { pidVivo, processoDe } from './lib/processos.js';
 
 const s = lerSegredos();
@@ -100,6 +102,12 @@ if (religados.length) {
   console.log(`AVISO  Programas religados em 7 dias: ${religados.length}. Último: ${texto.join(' ')}, em ${new Date(quando).toLocaleString('pt-BR')}`);
 }
 for (const aviso of avisosDoComputador()) console.log(`AVISO  ${aviso}`);
+if (config.tvNaRede) {
+  const enderecos = Object.values(networkInterfaces()).flat().filter((r) => r.family === 'IPv4' && !r.internal && REDE_LOCAL.test(r.address));
+  const aberta = await respondeHttp(`http://${config.endereco}:${config.tvNaRede}/tv`);
+  if (aberta) for (const { address } of enderecos) console.log(`       Televisão na rede: http://${address}:${config.tvNaRede}/tv`);
+  else { falhas += 1; console.log('FALHA  Televisão na rede: a tela não abriu. Reinicie o sistema ou troque o número em "tvNaRede"'); }
+}
 let total = 0;
 for (const servico of descreverServicos(s)) {
   const p = await processoDe(servico);

@@ -11,6 +11,7 @@
   },
   "mosquitto": { "pasta": "C:\\Program Files\\mosquitto", "enderecoNaRede": null },
   "copiaExterna": null,
+  "tvNaRede": null,
   "influxdb": {
     "organizacao": "industrial-monitor",
     "repositorios": { "real": "producao_real", "demo": "producao_demo", "diagnostico": "diagnostico" }
