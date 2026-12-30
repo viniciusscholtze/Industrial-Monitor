@@ -1,8 +1,10 @@
 /** Comprova que os programas estão ativos e trocando dados entre si. */
+import { existsSync, readFileSync } from 'node:fs';
 import mqtt from 'mqtt';
-import { config, lerSegredos, url } from './lib/ambiente.js';
+import { caminho, config, lerSegredos, url } from './lib/ambiente.js';
+import { avisosDoComputador } from './lib/computador.js';
 import { descreverServicos } from './lib/servicos.js';
-import { processoDe } from './lib/processos.js';
+import { pidVivo, processoDe } from './lib/processos.js';
 
 const s = lerSegredos();
 const mqttUrl = `mqtt://${config.endereco}:${config.portas.mosquitto}`;
@@ -61,6 +63,9 @@ const testes = {
     exigir(!erro, erro);
     exigir(ultima && Date.now() - new Date(ultima) < 2 * 86_400_000, 'faça uma agora com FazerCopia.cmd');
   },
+  'Vigia religa o que cair': async () => {
+    exigir(pidVivo({ nome: 'vigia' }), 'está parado. Execute Iniciar.cmd');
+  },
   'InfluxDB grava dados': async () => {
     const r = await gravarInflux(s.influxGravacao);
     exigir(r.status === 204, `${r.status} ${await r.text()}`);
@@ -87,6 +92,14 @@ for (const [nome, teste] of Object.entries(testes)) {
     console.log(`FALHA  ${nome}: ${erro.message}`);
   }
 }
+const registroVigia = caminho('dados', 'registros', 'vigia.log');
+const semana = new Date(Date.now() - 7 * 86_400_000).toISOString();
+const religados = existsSync(registroVigia) ? readFileSync(registroVigia, 'utf8').split('\n').filter((l) => l.includes(' religado: ') && l > semana) : [];
+if (religados.length) {
+  const [quando, ...texto] = religados.at(-1).split(' ');
+  console.log(`AVISO  Programas religados em 7 dias: ${religados.length}. Último: ${texto.join(' ')}, em ${new Date(quando).toLocaleString('pt-BR')}`);
+}
+for (const aviso of avisosDoComputador()) console.log(`AVISO  ${aviso}`);
 let total = 0;
 for (const servico of descreverServicos(s)) {
   const p = await processoDe(servico);

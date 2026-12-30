@@ -8,10 +8,12 @@ import { execFileSync } from 'node:child_process';
 import { criarModuloModbus } from '../servicos/simulador/src/moduloModbus.js';
 import { criarPlacaUsb } from '../servicos/simulador/src/placaUsb.js';
 import { aguardar, config, lerSegredos, url } from './lib/ambiente.js';
-import { iniciarServico, processoDe } from './lib/processos.js';
+import { iniciarServico, pidVivo, processoDe, responde } from './lib/processos.js';
 import { descreverServicos } from './lib/servicos.js';
 
-const POR_USB = process.argv[2] === 'usb';
+const POR_USB = process.argv.includes('usb');
+// Com "vigia", quem religa os programas derrubados é o próprio sistema.
+const PELO_VIGIA = process.argv.includes('vigia');
 const MAQUINA = POR_USB ? 'M02' : 'M01';
 const PULSOS_POR_SEGUNDO = 25;
 if (config.instalacaoDeTeste !== true) throw new Error('Este teste grava produção real e só pode rodar numa instalação de teste.');
@@ -38,8 +40,12 @@ const total = async () => (await api('/api/producao')).find((m) => m.codigo === 
 async function derrubar(nome) {
   const { pid } = await processoDe(servicos[nome]);
   execFileSync('taskkill', ['/PID', String(pid), '/F'], { windowsHide: true, stdio: 'ignore' });
-  await pausa(2);
-  await iniciarServico(servicos[nome]);
+  if (PELO_VIGIA) {
+    if (!await aguardar(async () => pidVivo(servicos[nome]) && await responde(servicos[nome]), 240)) throw new Error(`o vigia não religou: ${nome}`);
+  } else {
+    await pausa(2);
+    await iniciarServico(servicos[nome]);
+  }
   if (nome === 'nucleo') await entrar();
 }
 
@@ -101,13 +107,14 @@ try {
     ['queda do núcleo', () => derrubar('nucleo')],
     ['queda do Node-RED', () => derrubar('node-red')],
     ['queda do Mosquitto', () => derrubar('mosquitto')],
+    ...(PELO_VIGIA ? [['queda do InfluxDB', () => derrubar('influxdb')], ['queda do Grafana', () => derrubar('grafana')]] : []),
   ]) {
     await provocar();
     console.log(`provocada: ${nome}`);
   }
   await pausa(2);
   girando = false;
-  await aguardar(async () => { const m = await maquina(); return m.sinal.contador === contador() && m.conferencia.sistema === gerados; }, 20);
+  await aguardar(async () => { const m = await maquina(); return m.sinal.contador === contador() && m.conferencia.sistema === gerados; }, 60);
   const { sistema } = (await maquina()).conferencia;
   const produzido = await total() - totalAntes;
   console.table([{ gerado: gerados, conferencia: sistema, producao: produzido, soLeitura: equipamento.soLeitura(), segundos: Math.round((Date.now() - inicio) / 1000) }]);

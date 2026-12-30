@@ -38,8 +38,8 @@ $env:PATH = "$PWD\ferramentas\node;$env:PATH"; npm.cmd ci
 Execute `AtivarInicioAutomatico.cmd` uma vez. Para voltar atrás, execute `DesativarInicioAutomatico.cmd`.
 
 - O sistema inicia quando a pessoa **entra no Windows**, com uma janela minimizada, e abre o painel no navegador em cerca de um minuto. O registro fica em `dados/registros/partida.log`.
-- Se o computador pedir senha, nada inicia antes de ela ser digitada. A partida antes do login, como serviço do Windows, está prevista para a Etapa 7.
-- O computador não pode entrar em suspensão durante a produção.
+- Se o computador pedir senha, nada inicia antes de ela ser digitada.
+- O computador não pode entrar em suspensão durante a produção. Veja como prepará-lo no [Manual](MANUAL.md).
 - A máquina aparece como "Aguardando início" até o primeiro pulso do dia. Veja [EFICIENCIA.md](EFICIENCIA.md).
 
 O atalho guarda a pasta do projeto. Se ela mudar de lugar, ative de novo.

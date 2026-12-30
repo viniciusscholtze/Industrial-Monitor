@@ -7,6 +7,23 @@ import { aguardar, caminho, config, respondeHttp } from './ambiente.js';
 const executar = promisify(execFile);
 const LIMITE_REGISTRO = 10 * 1024 * 1024;
 const arquivoPid = (nome) => caminho('dados', 'execucao', `${nome}.pid`);
+const ESPERA_OUTRA_PARTIDA = 200;
+const RESERVA_VENCIDA_MS = 5 * 60_000;
+
+const existe = (pid) => {
+  try { process.kill(pid, 0); return true; } catch { return false; }
+};
+const lerPid = (arquivo) => {
+  try { return Number(readFileSync(arquivo, 'utf8')) || null; } catch { return null; }
+};
+
+/** Conferência leve, sem abrir o PowerShell: há um processo com o número gravado. */
+export const pidVivo = (servico) => {
+  const pid = lerPid(arquivoPid(servico.nome));
+  return pid !== null && existe(pid);
+};
+
+export const responde = (servico) => (servico.saude ? respondeHttp(servico.saude) : !servico.porta || portaOcupada(servico.porta));
 
 /** Processos auxiliares abertos por um programa, reconhecidos pela pasta do executável. */
 async function processosAuxiliares(servico) {
@@ -53,13 +70,36 @@ export function portaOcupada(porta) {
   });
 }
 
-export async function iniciarServico(servico, { ambienteExtra = {}, espera = 90 } = {}) {
+/** Reserva a partida: o vigia e uma pessoa podem tentar ligar o mesmo programa ao mesmo tempo. */
+async function reservarPartida(nome) {
+  mkdirSync(caminho('dados', 'execucao'), { recursive: true });
+  const reserva = caminho('dados', 'execucao', `${nome}.partindo`);
+  const reservar = () => {
+    try { writeFileSync(reserva, String(process.pid), { flag: 'wx' }); return true; } catch (erro) {
+      if (erro.code !== 'EEXIST') throw erro;
+      const dono = lerPid(reserva);
+      const idade = Date.now() - (statSync(reserva, { throwIfNoEntry: false })?.mtimeMs ?? Date.now());
+      // Quem reservou foi encerrado no meio, ou o computador desligou: a reserva não vale mais.
+      if ((dono !== null && !existe(dono)) || idade > RESERVA_VENCIDA_MS) rmSync(reserva, { force: true });
+      return false;
+    }
+  };
+  if (!await aguardar(reservar, ESPERA_OUTRA_PARTIDA)) throw new Error('outra partida deste programa não terminou');
+  return () => rmSync(reserva, { force: true });
+}
+
+export async function iniciarServico(servico, opcoes) {
+  const liberar = await reservarPartida(servico.nome);
+  try { return await partir(servico, opcoes); } finally { liberar(); }
+}
+
+async function partir(servico, { ambienteExtra = {}, espera = 180 } = {}) {
   if (await processoDe(servico)) return 'já estava em execução';
   if (!existsSync(servico.executavel)) throw new Error('programa não instalado');
   await encerrarOrfaos(servico);
-  if (await portaOcupada(servico.porta)) throw new Error(`a porta ${servico.porta} está em uso por outro programa`);
+  // Logo depois de um encerramento, o Windows pode levar alguns segundos para liberar a porta.
+  if (servico.porta && !await aguardar(async () => !await portaOcupada(servico.porta), 10)) throw new Error(`a porta ${servico.porta} está em uso por outro programa`);
 
-  mkdirSync(caminho('dados', 'execucao'), { recursive: true });
   mkdirSync(caminho('dados', 'registros'), { recursive: true });
   if (servico.pastaDados) mkdirSync(servico.pastaDados, { recursive: true });
   const registro = caminho('dados', 'registros', `${servico.nome}.log`);
@@ -76,8 +116,7 @@ export async function iniciarServico(servico, { ambienteExtra = {}, espera = 90 
   if (filho.pid) writeFileSync(arquivoPid(servico.nome), String(filho.pid));
   filho.unref();
 
-  const pronto = () => (servico.saude ? respondeHttp(servico.saude) : portaOcupada(servico.porta));
-  const ok = await aguardar(async () => falha || pronto(), espera);
+  const ok = await aguardar(async () => falha || responde(servico), espera);
   if (falha || !ok) throw new Error(`${falha ?? 'não respondeu a tempo'}. Veja dados/registros/${servico.nome}.log`);
   return 'iniciado';
 }
@@ -89,9 +128,7 @@ export async function pararServico(servico) {
     rmSync(arquivoPid(servico.nome), { force: true });
     return 'já estava parado';
   }
-  const terminou = () => {
-    try { process.kill(processo.pid, 0); return false; } catch { return true; }
-  };
+  const terminou = () => !existe(processo.pid);
   let normal = false;
   if (servico.encerramento) {
     try {
@@ -102,7 +139,7 @@ export async function pararServico(servico) {
     } catch { /* sem resposta: encerra pelo sistema operacional */ }
   }
   if (!normal) {
-    await executar('taskkill', ['/PID', String(processo.pid), '/T', '/F'], { windowsHide: true }).catch(() => {});
+    await executar('taskkill', ['/PID', String(processo.pid), ...(servico.pouparFilhos ? [] : ['/T']), '/F'], { windowsHide: true }).catch(() => {});
     if (!(await aguardar(terminou, 10))) throw new Error('não foi possível encerrar');
   }
   await encerrarOrfaos(servico);

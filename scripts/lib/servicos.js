@@ -89,5 +89,7 @@ export function descreverServicos(s) {
         IM_INFLUX_LEITURA: s.influxLeitura,
       },
     },
+    // Por último: começa a vigiar com tudo de pé e é o primeiro a parar. O que ele religou não pode cair junto com ele.
+    { nome: 'vigia', executavel: node, argumentos: [caminho('scripts', 'vigiar.js')], pouparFilhos: true },
   ];
 }

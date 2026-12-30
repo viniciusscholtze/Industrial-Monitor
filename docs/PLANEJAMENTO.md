@@ -77,11 +77,11 @@ Decisões principais:
 | Grafana OSS | 13.4.1 | Painéis | Aceita InfluxDB 2.x com a linguagem Flux | 505 MB |
 | better-sqlite3 | 13.2.0 | Acesso ao SQLite | Exige Node 22 ou superior | via npm |
 | ExcelJS | 4.4.0 | Exportação para Excel | Compatível com o Node 24 | via npm |
-| WinSW | 2.15.0 | Executa os programas como serviços do Windows, na etapa 7 | Windows 64 bits | 19 MB |
 
 - As combinações acima foram conferidas nos requisitos publicados. **O funcionamento em conjunto será testado na etapa 1.**
 - O Modbus TCP é lido por um programa próprio, `servicos/leitor`, e não pelo node-red-contrib-modbus: ele só contém funções de leitura, é configurado pela tela e dispensa um pacote que baixa dependências de fora do npm. As leituras continuam passando pelo Node-RED.
 - O Arduino por USB é a opção de menor custo. Cada linha traz a identificação da placa, o número da partida e uma verificação de erro: a contagem recomeça do zero quando a placa reinicia, e o sistema soma o que veio depois sem repetir. O computador nunca escreve na placa.
+- Serviços do Windows (WinSW) foram dispensados: exigiriam administrador e mais um download. O início junto com o Windows e um vigia próprio, que religa o que cair, cumprem o papel. A diferença é que alguém precisa entrar no Windows.
 - As versões ficarão fixas, sem atualização automática.
 - O InfluxDB 2 ainda recebe correções, mas o fabricante já concentra os novos recursos na versão 3, e o Flux está em modo de manutenção. Como a contagem oficial fica no SQLite, uma troca futura não a colocaria em risco.
 - O Docker não será usado: aumentaria o consumo de memória em um computador já limitado.
@@ -239,7 +239,7 @@ A leitura, o novo total e a fila do InfluxDB são gravados **em uma única trans
 | 4. Eficiência | Turnos, metas, paradas, refugos, OEE e administração | Os cálculos conferem com exemplos feitos à mão, incluindo dados ausentes |
 | 5. Relatórios | Diário, semanal e mensal em CSV, Excel e PDF | Os totais são iguais aos do painel |
 | 6. Integração física | Modbus ou MQTT, sensores e calibração | A contagem confere com uma contagem manual, dentro do critério que você definir |
-| 7. Finalização | Serviços do Windows, backup, restauração e manuais | O sistema volta sozinho após reiniciar o computador, e um backup é restaurado com sucesso |
+| 7. Finalização | Início automático, vigia, backup, restauração e manuais | O sistema volta sozinho após reiniciar o computador, e um backup é restaurado com sucesso |
 
 Cada etapa terminará com testes automatizados, uma demonstração e a sua validação.
 
@@ -264,7 +264,7 @@ O Node.js 26 já instalado não será alterado.
 | 8080 | Tela própria |
 | 8086 | InfluxDB |
 
-**Etapa 7:** serviços do Windows com início automático, suspensão desativada e horário de atualização do Windows ajustado. As mudanças no sistema serão confirmadas com você antes.
+**Etapa 7:** início automático com vigia. Suspensão, tampa e horário de atualização do Windows são ajustados pela pessoa responsável, conforme o [Manual](MANUAL.md); `Verificar.cmd` avisa sobre suspensão e tampa.
 
 ## 11. Informações necessárias mais adiante
 

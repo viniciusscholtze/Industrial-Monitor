@@ -93,4 +93,4 @@ O módulo deve enviar o contador acumulado periodicamente, mesmo com a máquina 
 
 ## Teste sem equipamento
 
-`scripts/testar-sensor.js` usa um módulo Modbus simulado e provoca seis falhas. Como grava produção real, ele só roda numa cópia do projeto, configurada com outras portas e `"instalacaoDeTeste": true` em `config/padrao.json`.
+`scripts/testar-sensor.js` usa um módulo Modbus simulado e provoca seis falhas. Como grava produção real, ele só roda numa cópia do projeto, configurada com outras portas e `"instalacaoDeTeste": true` em `config/padrao.json`. Com o argumento `vigia`, ele também comprova que o sistema religa sozinho os programas derrubados.
